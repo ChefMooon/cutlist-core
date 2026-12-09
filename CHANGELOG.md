@@ -8,3 +8,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - Project documents: vision, strategy, architecture plan, contributing and security policy.
+- Flat, JSON-serializable public types in `src/types.ts` with integer measures and zero runtime dependencies (`@chefmooon/cutlist-core` prepared for `0.1.0`).
+- Board optimizer (`optimizeBoards`) with owned/limited stock, cross-section fit checks, board-foot pricing, and min-offcut tracking.
+- Sheet optimizer (`optimizeSheets`) with guillotine and strip layouts (`cheapest` and `simplestCuts`), grain-lock support, and kerf-aware cut trees.
+- Multi-material project optimizer (`optimizeProject`) aggregating board and sheet results, warnings, total cost, and verification.
+- Independent plan verifiers (`verifyBoardPlan`, `verifySheetPlan`) with embedded `verification` results on every optimizer response.
+- Runtime input validation enforcing integer ranges, unique IDs, and a `10,000` per-part quantity cap without throwing.
+- Output formatters (`formatCutCsv`, `formatResultJson`) for board, sheet, and project plans/results.
+- Unit conversion and pricing helpers (`UM_PER_INCH`, `umFromInches`, `umFromMillimeters`, `inchesFromUm`, `millimetersFromUm`, `boardFootPrice`).
+- Golden test vectors (`vectors/`) covering board, sheet, project, and verification-failure cases, plus Vitest test suite and tsup ESM + `.d.ts` build tooling.
+- Tag-triggered npm provenance publishing workflow (`.github/workflows/publish.yml`).

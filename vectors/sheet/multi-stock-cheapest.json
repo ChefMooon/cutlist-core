@@ -1,0 +1,283 @@
+{
+  "description": "Evaluates multiple sheet stock sizes and prices under cheapest layout, choosing the lowest-cost combination across owned and purchased sheets.",
+  "input": {
+    "parts": [
+      {
+        "id": "door",
+        "name": "Door Panel",
+        "length": 914400,
+        "width": 508000,
+        "quantity": 2,
+        "grainLocked": true
+      },
+      {
+        "id": "back",
+        "name": "Back Panel",
+        "length": 914400,
+        "width": 762000,
+        "quantity": 1,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "ply-2x4",
+        "name": "2x4 Project Panel",
+        "length": 1219200,
+        "width": 609600,
+        "price": 2400,
+        "ownedQuantity": 1,
+        "quantityLimit": 1
+      },
+      {
+        "id": "ply-4x4",
+        "name": "4x4 Half Sheet",
+        "length": 1219200,
+        "width": 1219200,
+        "price": 3900,
+        "ownedQuantity": 0
+      },
+      {
+        "id": "ply-4x8",
+        "name": "4x8 Full Sheet",
+        "length": 2438400,
+        "width": 1219200,
+        "price": 7200,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 12700,
+    "minOffcut": {
+      "shortSide": 152400,
+      "longSide": 304800
+    },
+    "layout": "cheapest"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "ply-2x4",
+        "stockCount": 1,
+        "ownedUsed": 1,
+        "cost": 0,
+        "usedArea": 464515200000,
+        "wasteArea": 278709120000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "door",
+            "rect": {
+              "x": 12700,
+              "y": 12700,
+              "width": 508000,
+              "height": 914400
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 508000,
+          "kerf": 3175,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 914400,
+            "kerf": 3175,
+            "before": {
+              "type": "part",
+              "partId": "door",
+              "rect": {
+                "x": 12700,
+                "y": 12700,
+                "width": 508000,
+                "height": 914400
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 12700,
+                "y": 930275,
+                "width": 508000,
+                "height": 276225
+              }
+            }
+          },
+          "after": {
+            "type": "offcut",
+            "rect": {
+              "x": 523875,
+              "y": 12700,
+              "width": 73025,
+              "height": 1193800
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 12700,
+            "y": 930275,
+            "width": 508000,
+            "height": 276225
+          }
+        ]
+      },
+      {
+        "stockId": "ply-2x4",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 2400,
+        "usedArea": 464515200000,
+        "wasteArea": 278709120000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "door",
+            "rect": {
+              "x": 12700,
+              "y": 12700,
+              "width": 508000,
+              "height": 914400
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 508000,
+          "kerf": 3175,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 914400,
+            "kerf": 3175,
+            "before": {
+              "type": "part",
+              "partId": "door",
+              "rect": {
+                "x": 12700,
+                "y": 12700,
+                "width": 508000,
+                "height": 914400
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 12700,
+                "y": 930275,
+                "width": 508000,
+                "height": 276225
+              }
+            }
+          },
+          "after": {
+            "type": "offcut",
+            "rect": {
+              "x": 523875,
+              "y": 12700,
+              "width": 73025,
+              "height": 1193800
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 12700,
+            "y": 930275,
+            "width": 508000,
+            "height": 276225
+          }
+        ]
+      },
+      {
+        "stockId": "ply-4x4",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 3900,
+        "usedArea": 696772800000,
+        "wasteArea": 789675840000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "back",
+            "rect": {
+              "x": 12700,
+              "y": 12700,
+              "width": 762000,
+              "height": 914400
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 762000,
+          "kerf": 3175,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 914400,
+            "kerf": 3175,
+            "before": {
+              "type": "part",
+              "partId": "back",
+              "rect": {
+                "x": 12700,
+                "y": 12700,
+                "width": 762000,
+                "height": 914400
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 12700,
+                "y": 930275,
+                "width": 762000,
+                "height": 276225
+              }
+            }
+          },
+          "after": {
+            "type": "offcut",
+            "rect": {
+              "x": 777875,
+              "y": 12700,
+              "width": 428625,
+              "height": 1193800
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 12700,
+            "y": 930275,
+            "width": 762000,
+            "height": 276225
+          },
+          {
+            "x": 777875,
+            "y": 12700,
+            "width": 428625,
+            "height": 1193800
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 6300,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

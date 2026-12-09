@@ -1,0 +1,102 @@
+{
+  "description": "Skips undersized stock and packs a part whose cross-section fits only after a 90-degree quarter-turn onto compatible lumber.",
+  "input": {
+    "parts": [
+      {
+        "id": "beam-turn",
+        "name": "Quarter-Turned Beam",
+        "length": 914400,
+        "quantity": 2,
+        "crossSection": {
+          "width": 38100,
+          "thickness": 88900
+        }
+      },
+      {
+        "id": "cleat",
+        "name": "Cleat",
+        "length": 508000,
+        "quantity": 2,
+        "crossSection": {
+          "width": 38100,
+          "thickness": 38100
+        }
+      }
+    ],
+    "stock": [
+      {
+        "id": "stock-2x2",
+        "name": "2x2 Lumber",
+        "length": 2438400,
+        "width": 38100,
+        "thickness": 38100,
+        "price": 450,
+        "ownedQuantity": 0
+      },
+      {
+        "id": "stock-2x4",
+        "name": "2x4 Lumber",
+        "length": 2438400,
+        "width": 88900,
+        "thickness": 38100,
+        "price": 750,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 25400,
+    "minOffcut": 203200
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "stock-2x2",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 450,
+        "usedLength": 1044575,
+        "wasteLength": 1393825,
+        "offcuts": [
+          1393825
+        ],
+        "cuts": [
+          {
+            "partId": "cleat",
+            "length": 508000
+          },
+          {
+            "partId": "cleat",
+            "length": 508000
+          }
+        ]
+      },
+      {
+        "stockId": "stock-2x4",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 750,
+        "usedLength": 1857375,
+        "wasteLength": 581025,
+        "offcuts": [
+          581025
+        ],
+        "cuts": [
+          {
+            "partId": "beam-turn",
+            "length": 914400
+          },
+          {
+            "partId": "beam-turn",
+            "length": 914400
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 1200,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

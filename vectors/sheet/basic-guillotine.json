@@ -1,0 +1,278 @@
+{
+  "description": "Packs grain-locked cabinet panels onto a full sheet using cheapest guillotine layout with kerf, perimeter trim, and reusable offcut reporting.",
+  "input": {
+    "parts": [
+      {
+        "id": "side",
+        "name": "Cabinet Side",
+        "length": 762000,
+        "width": 457200,
+        "quantity": 2,
+        "grainLocked": true
+      },
+      {
+        "id": "shelf",
+        "name": "Shelf",
+        "length": 609600,
+        "width": 457200,
+        "quantity": 2,
+        "grainLocked": true
+      },
+      {
+        "id": "top",
+        "name": "Top Panel",
+        "length": 609600,
+        "width": 304800,
+        "quantity": 1,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "ply-4x8",
+        "name": "4x8 Plywood",
+        "length": 2438400,
+        "width": 1219200,
+        "price": 6500,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 12700,
+    "minOffcut": {
+      "shortSide": 152400,
+      "longSide": 304800
+    },
+    "layout": "cheapest"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "ply-4x8",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 6500,
+        "usedArea": 1439997120000,
+        "wasteArea": 1532900160000,
+        "layout": "guillotine",
+        "placements": [
+          {
+            "partId": "side",
+            "rect": {
+              "x": 12700,
+              "y": 12700,
+              "width": 457200,
+              "height": 762000
+            },
+            "rotated": false
+          },
+          {
+            "partId": "side",
+            "rect": {
+              "x": 12700,
+              "y": 777875,
+              "width": 457200,
+              "height": 762000
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 473075,
+              "y": 12700,
+              "width": 457200,
+              "height": 609600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 12700,
+              "y": 1543050,
+              "width": 457200,
+              "height": 609600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "top",
+            "rect": {
+              "x": 473075,
+              "y": 625475,
+              "width": 304800,
+              "height": 609600
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 457200,
+          "kerf": 3175,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 762000,
+            "kerf": 3175,
+            "before": {
+              "type": "part",
+              "partId": "side",
+              "rect": {
+                "x": 12700,
+                "y": 12700,
+                "width": 457200,
+                "height": 762000
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "cut",
+              "axis": "y",
+              "at": 762000,
+              "kerf": 3175,
+              "before": {
+                "type": "part",
+                "partId": "side",
+                "rect": {
+                  "x": 12700,
+                  "y": 777875,
+                  "width": 457200,
+                  "height": 762000
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "y",
+                "at": 609600,
+                "kerf": 3175,
+                "before": {
+                  "type": "part",
+                  "partId": "shelf",
+                  "rect": {
+                    "x": 12700,
+                    "y": 1543050,
+                    "width": 457200,
+                    "height": 609600
+                  },
+                  "rotated": false
+                },
+                "after": {
+                  "type": "offcut",
+                  "rect": {
+                    "x": 12700,
+                    "y": 2155825,
+                    "width": 457200,
+                    "height": 269875
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "cut",
+            "axis": "x",
+            "at": 457200,
+            "kerf": 3175,
+            "before": {
+              "type": "cut",
+              "axis": "y",
+              "at": 609600,
+              "kerf": 3175,
+              "before": {
+                "type": "part",
+                "partId": "shelf",
+                "rect": {
+                  "x": 473075,
+                  "y": 12700,
+                  "width": 457200,
+                  "height": 609600
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "x",
+                "at": 304800,
+                "kerf": 3175,
+                "before": {
+                  "type": "cut",
+                  "axis": "y",
+                  "at": 609600,
+                  "kerf": 3175,
+                  "before": {
+                    "type": "part",
+                    "partId": "top",
+                    "rect": {
+                      "x": 473075,
+                      "y": 625475,
+                      "width": 304800,
+                      "height": 609600
+                    },
+                    "rotated": false
+                  },
+                  "after": {
+                    "type": "offcut",
+                    "rect": {
+                      "x": 473075,
+                      "y": 1238250,
+                      "width": 304800,
+                      "height": 1187450
+                    }
+                  }
+                },
+                "after": {
+                  "type": "offcut",
+                  "rect": {
+                    "x": 781050,
+                    "y": 625475,
+                    "width": 149225,
+                    "height": 1800225
+                  }
+                }
+              }
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 933450,
+                "y": 12700,
+                "width": 273050,
+                "height": 2413000
+              }
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 933450,
+            "y": 12700,
+            "width": 273050,
+            "height": 2413000
+          },
+          {
+            "x": 12700,
+            "y": 2155825,
+            "width": 457200,
+            "height": 269875
+          },
+          {
+            "x": 473075,
+            "y": 1238250,
+            "width": 304800,
+            "height": 1187450
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 6500,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,162 @@
+import type { BoardPart, BoardPlan, BoardProblem, BoardResult, BoardStock, PlanWarning } from './types.js';
+import { boardFootPrice } from './units.js';
+import { compareIds, validateBoardProblem } from './validate.js';
+import { verifyBoardPlan } from './verify-board.js';
+
+type Piece = { id: string; length: number; crossSection?: { width: number; thickness: number } };
+
+function priceOf(stock: BoardStock, problem: BoardProblem): number | undefined {
+  if (stock.price === undefined || stock.price <= 0) return undefined;
+  if (stock.priceBasis === 'board-foot') {
+    return boardFootPrice({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
+  }
+  return stock.price;
+}
+
+function sectionFit(part: BoardPart, stock: BoardStock): 'fit' | 'unverified' | 'undersize' {
+  if (!part.crossSection) return 'fit';
+  if (stock.width === undefined || stock.thickness === undefined) return 'unverified';
+  const { width, thickness } = part.crossSection;
+  return (width <= stock.width && thickness <= stock.thickness) || (thickness <= stock.width && width <= stock.thickness)
+    ? 'fit'
+    : 'undersize';
+}
+
+function fits(cuts: Piece[], stock: BoardStock, kerf: number, trim: number): boolean {
+  return trim + cuts.reduce((sum, part) => sum + part.length, 0) + Math.max(0, cuts.length - 1) * kerf <= stock.length &&
+    cuts.every(part => {
+      if (!part.crossSection) return true;
+      const fit = sectionFit({ id: part.id, length: part.length, quantity: 1, crossSection: part.crossSection }, stock);
+      return fit !== 'undersize';
+    });
+}
+
+function usedLength(cuts: Piece[], kerf: number, trim: number): number {
+  return trim + cuts.reduce((sum, part) => sum + part.length, 0) + Math.max(0, cuts.length - 1) * kerf;
+}
+
+function pack(pieces: Piece[], stock: BoardStock, kerf: number, trim: number): Piece[][] {
+  const bins: Piece[][] = [];
+  for (const part of [...pieces].sort((a, b) => b.length - a.length || compareIds(a.id, b.id))) {
+    const bin = bins.find(items => fits([...items, part], stock, kerf, trim));
+    if (bin) bin.push(part);
+    else if (fits([part], stock, kerf, trim)) bins.push([part]);
+  }
+  return bins;
+}
+
+function permutations<T>(items: T[], limit = 720): T[][] {
+  if (items.length > 5) {
+    const bounded: T[][] = [];
+    items.forEach((first, i) => items.forEach((second, j) => {
+      if (i !== j) bounded.push([first, second, ...items.filter((_, k) => k !== i && k !== j)]);
+    }));
+    return bounded.slice(0, limit);
+  }
+  const result: T[][] = [];
+  const visit = (left: T[], built: T[]): void => {
+    if (result.length >= limit) return;
+    if (!left.length) { result.push(built); return; }
+    left.forEach((item, index) => visit([...left.slice(0, index), ...left.slice(index + 1)], [...built, item]));
+  };
+  visit(items, []);
+  return result;
+}
+
+function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): BoardPlan[] | undefined {
+  let remaining = [...pieces];
+  const plans: BoardPlan[] = [];
+  for (const stock of order) {
+    const unitPrice = priceOf(stock, problem);
+    const purchaseAllowance = unitPrice === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER);
+    const available = (stock.ownedQuantity ?? 0) + purchaseAllowance;
+    const bins = pack(remaining, stock, problem.kerf, problem.trim).slice(0, available);
+    let ownedLeft = stock.ownedQuantity ?? 0;
+    for (const bin of bins) {
+      const ownedUsed = ownedLeft > 0 ? 1 : 0;
+      ownedLeft -= ownedUsed;
+      const used = usedLength(bin, problem.kerf, problem.trim);
+      const waste = stock.length - used;
+      plans.push({
+        stockId: stock.id,
+        stockCount: 1,
+        ownedUsed,
+        cost: ownedUsed ? 0 : (unitPrice ?? 0),
+        usedLength: used,
+        wasteLength: waste,
+        offcuts: waste > 0 && waste >= (problem.minOffcut ?? 0) ? [waste] : [],
+        cuts: bin.map(part => ({ partId: part.id, length: part.length })),
+      });
+    }
+    const picked = new Set(bins.flat());
+    remaining = remaining.filter(piece => !picked.has(piece));
+    if (!remaining.length) return plans;
+  }
+  return undefined;
+}
+
+function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem): BoardPlan[] | undefined {
+  let best: BoardPlan[] | undefined;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const order of permutations(stocks)) {
+    const candidate = planForOrder(pieces, order, problem);
+    if (!candidate) continue;
+    const cost = candidate.reduce((sum, plan) => sum + plan.cost, 0);
+    if (cost < bestCost || (cost === bestCost && candidate.length < (best?.length ?? Infinity))) {
+      best = candidate;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
+
+function emptyResult(warnings: PlanWarning[], verification: BoardResult['verification']): BoardResult {
+  return { plans: [], warnings, totalCost: 0, verification };
+}
+
+/** Packs one-dimensional board parts using deterministic first-fit decreasing and stock-mix search. */
+export function optimizeBoards(problem: BoardProblem): BoardResult {
+  const inputErrors = validateBoardProblem(problem);
+  if (inputErrors.length) {
+    return emptyResult(inputErrors.map(item => ({ code: 'invalid-input', message: item.message, ...(item.partId ? { partId: item.partId } : {}) })), { valid: false, errors: inputErrors });
+  }
+  const pieces: Piece[] = problem.parts.filter(part => part.quantity > 0).flatMap(part =>
+    Array.from({ length: part.quantity }, () => ({ id: part.id, length: part.length, ...(part.crossSection ? { crossSection: part.crossSection } : {}) })),
+  );
+  if (!pieces.length) return { plans: [], warnings: [], totalCost: 0, verification: verifyBoardPlan(problem, []) };
+
+  const warnings: PlanWarning[] = [];
+  const stocks = [...problem.stock].sort((a, b) => compareIds(a.id, b.id));
+  let selected: BoardPlan[] | undefined;
+  if (!stocks.length) {
+    warnings.push({ code: 'no-stock', message: 'No stock options are available.' });
+  } else {
+    const oversized = problem.parts.filter(part => part.quantity > 0 && !stocks.some(stock =>
+      part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
+    for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section.`, partId: part.id });
+    if (!oversized.length) {
+      selected = selectStockMix(pieces, stocks, problem);
+      if (!selected) {
+        if (stocks.some(stock => priceOf(stock, problem) === undefined && (stock.quantityLimit === undefined || stock.quantityLimit > 0))) {
+          warnings.push({ code: 'missing-price', message: 'Some stock has no positive price. Enter a price or provide enough owned quantity.' });
+        }
+        warnings.push({ code: 'capacity', message: 'Available owned and limited stock quantities are insufficient.' });
+      } else {
+        const stockById = new Map(stocks.map(stock => [stock.id, stock]));
+        const unverifiedPartIds = new Set(selected.filter(plan => {
+          const stock = stockById.get(plan.stockId)!;
+          return stock.width === undefined || stock.thickness === undefined;
+        }).flatMap(plan => plan.cuts.map(cut => cut.partId)));
+        for (const part of problem.parts.filter(part => unverifiedPartIds.has(part.id) && part.crossSection)) {
+          warnings.push({ code: 'unverified-fit', message: `${part.name ?? part.id} length fits, but stock cross-section is unverified.`, partId: part.id });
+        }
+      }
+    }
+  }
+  const plans = selected ?? [];
+  const verification = verifyBoardPlan(problem, plans);
+  for (const item of verification.errors) {
+    if (item.code !== 'cross-section-unverified') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });
+  }
+  return { plans, warnings, totalCost: plans.reduce((sum, plan) => sum + plan.cost, 0), verification };
+}

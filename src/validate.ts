@@ -1,0 +1,186 @@
+import type { VerificationError } from './types.js';
+
+type UnknownRecord = Record<string, unknown>;
+type Check = (value: unknown, path: string) => void;
+const MAX_PART_QUANTITY = 10_000;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function safeInteger(value: unknown, minimum: number, maximum?: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && (maximum === undefined || value <= maximum);
+}
+
+function runValidation(value: unknown, checks: Check[]): VerificationError[] {
+  const errors: VerificationError[] = [];
+  const add = (message: string): void => {
+    errors.push({ code: 'invalid-input', message });
+  };
+  for (const check of checks) {
+    try {
+      check(value, 'problem');
+    } catch (error) {
+      add(error instanceof Error ? error.message : 'Invalid input');
+    }
+  }
+  return errors;
+}
+
+function expectObject(value: unknown, path: string): asserts value is UnknownRecord {
+  if (!isRecord(value)) throw new Error(`${path} must be a plain object`);
+}
+
+function expectArray(value: unknown, path: string): asserts value is unknown[] {
+  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
+}
+
+function expectInt(value: unknown, path: string, minimum: number, maximum?: number): void {
+  if (!safeInteger(value, minimum, maximum)) {
+    throw new Error(
+      maximum === undefined
+        ? `${path} must be a safe integer >= ${minimum}`
+        : `${path} must be a safe integer between ${minimum} and ${maximum}`,
+    );
+  }
+}
+
+function expectPositiveFinite(value: unknown, path: string): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`${path} must be a positive finite number`);
+  }
+}
+
+function expectOptionalInt(record: UnknownRecord, key: string, path: string, minimum: number): void {
+  if (record[key] !== undefined) expectInt(record[key], `${path}.${key}`, minimum);
+}
+
+function expectOptionalBoolean(record: UnknownRecord, key: string, path: string): void {
+  if (record[key] !== undefined && typeof record[key] !== 'boolean') {
+    throw new Error(`${path}.${key} must be a boolean`);
+  }
+}
+
+function expectUniqueIds(items: unknown[], path: string): void {
+  const ids = new Set<string>();
+  items.forEach((item, index) => {
+    const itemPath = `${path}[${index}]`;
+    expectObject(item, itemPath);
+    if (!validId(item.id)) throw new Error(`${itemPath}.id must be a non-empty string`);
+    if (ids.has(item.id)) throw new Error(`${itemPath}.id must be unique`);
+    ids.add(item.id);
+  });
+}
+
+function validateBoard(value: unknown): void {
+  expectObject(value, 'problem');
+  expectInt(value.kerf, 'problem.kerf', 0);
+  expectInt(value.trim, 'problem.trim', 0);
+  expectOptionalInt(value, 'minOffcut', 'problem', 0);
+  if (value.unitsPerInch !== undefined) expectPositiveFinite(value.unitsPerInch, 'problem.unitsPerInch');
+  expectArray(value.parts, 'problem.parts');
+  expectUniqueIds(value.parts, 'problem.parts');
+  value.parts.forEach((part, index) => {
+    const path = `problem.parts[${index}]`;
+    if (!isRecord(part)) return;
+    expectInt(part.length, `${path}.length`, 1);
+    expectInt(part.quantity, `${path}.quantity`, 0, MAX_PART_QUANTITY);
+    if (part.crossSection !== undefined) {
+      expectObject(part.crossSection, `${path}.crossSection`);
+      expectInt(part.crossSection.width, `${path}.crossSection.width`, 1);
+      expectInt(part.crossSection.thickness, `${path}.crossSection.thickness`, 1);
+    }
+  });
+  expectArray(value.stock, 'problem.stock');
+  expectUniqueIds(value.stock, 'problem.stock');
+  value.stock.forEach((stock, index) => {
+    const path = `problem.stock[${index}]`;
+    if (!isRecord(stock)) return;
+    expectInt(stock.length, `${path}.length`, 1);
+    expectOptionalInt(stock, 'width', path, 1);
+    expectOptionalInt(stock, 'thickness', path, 1);
+    expectOptionalInt(stock, 'price', path, 0);
+    expectOptionalInt(stock, 'ownedQuantity', path, 0);
+    expectOptionalInt(stock, 'quantityLimit', path, 0);
+    if (stock.priceBasis !== undefined && stock.priceBasis !== 'piece' && stock.priceBasis !== 'board-foot') {
+      throw new Error(`${path}.priceBasis must be 'piece' or 'board-foot'`);
+    }
+    if (stock.priceBasis === 'board-foot' &&
+        (stock.width === undefined || stock.thickness === undefined || value.unitsPerInch === undefined)) {
+      throw new Error(`${path} board-foot pricing requires width, thickness, and problem.unitsPerInch`);
+    }
+  });
+}
+
+function validateSheet(value: unknown): void {
+  expectObject(value, 'problem');
+  expectInt(value.kerf, 'problem.kerf', 0);
+  expectInt(value.trim, 'problem.trim', 0);
+  if (value.layout !== undefined && value.layout !== 'cheapest' && value.layout !== 'simplestCuts') {
+    throw new Error("problem.layout must be 'cheapest' or 'simplestCuts'");
+  }
+  if (value.minOffcut !== undefined) {
+    expectObject(value.minOffcut, 'problem.minOffcut');
+    expectInt(value.minOffcut.shortSide, 'problem.minOffcut.shortSide', 0);
+    expectInt(value.minOffcut.longSide, 'problem.minOffcut.longSide', 0);
+    if ((value.minOffcut.shortSide as number) > (value.minOffcut.longSide as number)) {
+      throw new Error('problem.minOffcut.shortSide must be <= longSide');
+    }
+  }
+  expectArray(value.parts, 'problem.parts');
+  expectUniqueIds(value.parts, 'problem.parts');
+  value.parts.forEach((part, index) => {
+    const path = `problem.parts[${index}]`;
+    if (!isRecord(part)) return;
+    expectInt(part.length, `${path}.length`, 1);
+    expectInt(part.width, `${path}.width`, 1);
+    expectInt(part.quantity, `${path}.quantity`, 0, MAX_PART_QUANTITY);
+    expectOptionalBoolean(part, 'grainLocked', path);
+  });
+  expectArray(value.stock, 'problem.stock');
+  expectUniqueIds(value.stock, 'problem.stock');
+  value.stock.forEach((stock, index) => {
+    const path = `problem.stock[${index}]`;
+    if (!isRecord(stock)) return;
+    expectInt(stock.length, `${path}.length`, 1);
+    expectInt(stock.width, `${path}.width`, 1);
+    expectOptionalInt(stock, 'thickness', path, 1);
+    expectOptionalInt(stock, 'price', path, 0);
+    expectOptionalInt(stock, 'ownedQuantity', path, 0);
+    expectOptionalInt(stock, 'quantityLimit', path, 0);
+  });
+}
+
+export function validateBoardProblem(problem: unknown): VerificationError[] {
+  return runValidation(problem, [validateBoard]);
+}
+
+export function validateSheetProblem(problem: unknown): VerificationError[] {
+  return runValidation(problem, [validateSheet]);
+}
+
+export function validateProjectProblem(problem: unknown): VerificationError[] {
+  return runValidation(problem, [(value, path) => {
+    expectObject(value, path);
+    expectArray(value.materials, `${path}.materials`);
+    expectUniqueIds(value.materials, `${path}.materials`);
+    value.materials.forEach((material, index) => {
+      const materialPath = `${path}.materials[${index}]`;
+      if (!isRecord(material)) return;
+      if (material.kind !== 'board' && material.kind !== 'sheet') {
+        throw new Error(`${materialPath}.kind must be 'board' or 'sheet'`);
+      }
+      expectObject(material.problem, `${materialPath}.problem`);
+    });
+  }]);
+}
+
+export function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}

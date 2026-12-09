@@ -4,29 +4,102 @@
 
 > **AI disclosure:** This software was built with AI assistance under human design and review. Found a problem? Please report it.
 
-**Status: pre-release.** The package is not published to npm and the code is not yet extracted into this repository. Nothing described under Install or Usage is available yet.
+**Status: pre-release (`v0.1.0` extracted, not yet published to npm).** The core library, independent verifiers, unit helpers, golden vectors, and build/test tooling are implemented in this repository; the package has not yet been published to the npm registry.
 
 ## Install
 
-Planned, not yet available:
+Pre-release (not yet published to npm):
 
 ```sh
 npm install @chefmooon/cutlist-core
 ```
 
+Requires Node.js `>=20` at runtime.
+
 ## Usage
 
-There is no public API yet. The planned shape is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+```ts
+import {
+  UM_PER_INCH,
+  umFromInches,
+  optimizeBoards,
+  optimizeSheets,
+  optimizeProject,
+  formatCutCsv,
+  type BoardProblem,
+  type SheetProblem,
+  type ProjectProblem,
+} from '@chefmooon/cutlist-core';
+
+const boardProblem: BoardProblem = {
+  parts: [{ id: 'rail', name: 'Rail', length: umFromInches(24), quantity: 2 }],
+  stock: [{ id: 'pine-8ft', name: '8ft Pine', length: umFromInches(96), price: 1200 }],
+  kerf: UM_PER_INCH / 8, // 1/8" kerf in micrometers (3175)
+  trim: umFromInches(1),
+};
+
+const boardResult = optimizeBoards(boardProblem);
+if (!boardResult.verification.valid) {
+  throw new Error(boardResult.verification.errors.map(e => e.message).join('; '));
+}
+
+const sheetProblem: SheetProblem = {
+  parts: [
+    {
+      id: 'panel',
+      name: 'Panel',
+      length: umFromInches(24),
+      width: umFromInches(18),
+      quantity: 2,
+      grainLocked: true,
+    },
+  ],
+  stock: [
+    {
+      id: 'ply-4x8',
+      name: '3/4" Plywood 4x8',
+      length: umFromInches(96),
+      width: umFromInches(48),
+      price: 6500,
+    },
+  ],
+  kerf: UM_PER_INCH / 8,
+  trim: umFromInches(0.5),
+  layout: 'cheapest',
+};
+
+const sheetResult = optimizeSheets(sheetProblem);
+
+const projectProblem: ProjectProblem = {
+  materials: [
+    { id: 'pine', name: 'Pine', kind: 'board', problem: boardProblem },
+    { id: 'plywood', name: 'Baltic Birch', kind: 'sheet', problem: sheetProblem },
+  ],
+};
+
+const projectResult = optimizeProject(projectProblem);
+const csv = formatCutCsv({ kind: 'project', problem: projectProblem, result: projectResult });
+```
 
 ## Design rules
 
 - **Plain JSON:** public inputs and results are JSON-serializable, with no classes, functions or Map values.
 - **Integer units:** measures are integers in one unit chosen by the caller, so results do not depend on floating-point behavior.
 - **Golden vectors:** shared JSON test vectors (input with expected output) define correct behavior, so a port or wrapper can be checked against the same files.
+- **Bounded, non-throwing validation:** optimizers and verifiers validate inputs and return `invalid-input` errors instead of throwing, with a per-part `quantity` cap of `10,000`.
 
 ## Development
 
-There is no build or test tooling in this repository yet. This section will list the core commands once the library is extracted.
+Requires Node.js `>=22` for development and build tooling (the built library targets Node.js `>=20`).
+
+```sh
+npm install
+npm run typecheck
+npm run build
+npm test
+npm run test:watch
+npm pack --dry-run
+```
 
 ## Contributing
 
@@ -36,7 +109,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and follow [AGENTS.md](AGENTS.md). Check
 
 - [Vision](VISION.md): what the library is and refuses.
 - [Strategy](STRATEGY.md): what is wanted now.
-- [Architecture](docs/ARCHITECTURE.md): the planned shape.
+- [Architecture](docs/ARCHITECTURE.md): the library shape and component boundaries.
+- [Releasing](docs/RELEASING.md): manual pre-publish steps before tagging a release.
 - [Changelog](CHANGELOG.md): what shipped.
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 

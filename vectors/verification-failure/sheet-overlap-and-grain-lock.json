@@ -1,0 +1,196 @@
+{
+  "description": "Fails sheet verification when a grain-locked part is rotated and two placements overlap on the sheet.",
+  "kind": "verify-sheet",
+  "input": {
+    "problem": {
+      "parts": [
+        {
+          "id": "panel-a",
+          "name": "Locked Panel A",
+          "length": 200,
+          "width": 100,
+          "quantity": 1,
+          "grainLocked": true
+        },
+        {
+          "id": "panel-b",
+          "name": "Panel B",
+          "length": 100,
+          "width": 100,
+          "quantity": 1,
+          "grainLocked": false
+        }
+      ],
+      "stock": [
+        {
+          "id": "sheet-1",
+          "name": "Test Sheet",
+          "length": 400,
+          "width": 350,
+          "price": 3000,
+          "ownedQuantity": 0
+        }
+      ],
+      "kerf": 10,
+      "trim": 0,
+      "minOffcut": {
+        "shortSide": 0,
+        "longSide": 0
+      }
+    },
+    "plans": [
+      {
+        "stockId": "sheet-1",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 3000,
+        "usedArea": 30000,
+        "wasteArea": 110000,
+        "layout": "guillotine",
+        "placements": [
+          {
+            "partId": "panel-a",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 200,
+              "height": 100
+            },
+            "rotated": true
+          },
+          {
+            "partId": "panel-b",
+            "rect": {
+              "x": 50,
+              "y": 0,
+              "width": 100,
+              "height": 100
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 200,
+          "kerf": 10,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 100,
+            "kerf": 10,
+            "before": {
+              "type": "part",
+              "partId": "panel-a",
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 200,
+                "height": 100
+              },
+              "rotated": true
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 0,
+                "y": 110,
+                "width": 200,
+                "height": 290
+              }
+            }
+          },
+          "after": {
+            "type": "cut",
+            "axis": "x",
+            "at": 100,
+            "kerf": 10,
+            "before": {
+              "type": "cut",
+              "axis": "y",
+              "at": 100,
+              "kerf": 10,
+              "before": {
+                "type": "part",
+                "partId": "panel-b",
+                "rect": {
+                  "x": 210,
+                  "y": 0,
+                  "width": 100,
+                  "height": 100
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "offcut",
+                "rect": {
+                  "x": 210,
+                  "y": 110,
+                  "width": 100,
+                  "height": 290
+                }
+              }
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 320,
+                "y": 0,
+                "width": 30,
+                "height": 400
+              }
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 0,
+            "y": 110,
+            "width": 200,
+            "height": 290
+          },
+          {
+            "x": 210,
+            "y": 110,
+            "width": 100,
+            "height": 290
+          },
+          {
+            "x": 320,
+            "y": 0,
+            "width": 30,
+            "height": 400
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      {
+        "code": "grain-lock-violated",
+        "message": "Grain-locked part is rotated",
+        "partId": "panel-a"
+      },
+      {
+        "code": "grain-lock-violated",
+        "message": "Grain-locked part is rotated",
+        "partId": "panel-a"
+      },
+      {
+        "code": "placement-tree-mismatch",
+        "message": "Placement does not match cut tree",
+        "partId": "panel-b"
+      },
+      {
+        "code": "placement-count-mismatch",
+        "message": "Placement count does not match cut tree"
+      },
+      {
+        "code": "placements-overlap",
+        "message": "Sheet placements overlap"
+      }
+    ]
+  }
+}

@@ -1,0 +1,333 @@
+{
+  "description": "Optimizes a mixed project containing both board-foot lumber and sheet plywood materials, combining costs, warnings, and independent verification.",
+  "input": {
+    "materials": [
+      {
+        "id": "hardwood-frame",
+        "name": "Maple Frame",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "frame-leg",
+              "name": "Leg",
+              "length": 762000,
+              "quantity": 4,
+              "crossSection": {
+                "width": 38100,
+                "thickness": 38100
+              }
+            },
+            {
+              "id": "frame-rail",
+              "name": "Rail",
+              "length": 609600,
+              "quantity": 2,
+              "crossSection": {
+                "width": 63500,
+                "thickness": 19050
+              }
+            }
+          ],
+          "stock": [
+            {
+              "id": "maple-8ft",
+              "name": "8/4 Maple 8ft",
+              "length": 2438400,
+              "width": 101600,
+              "thickness": 44450,
+              "price": 750,
+              "priceBasis": "board-foot",
+              "ownedQuantity": 0
+            }
+          ],
+          "kerf": 3175,
+          "trim": 12700,
+          "minOffcut": 304800,
+          "unitsPerInch": 25400
+        }
+      },
+      {
+        "id": "plywood-carcass",
+        "name": "Birch Plywood",
+        "kind": "sheet",
+        "problem": {
+          "parts": [
+            {
+              "id": "carcass-top",
+              "name": "Top",
+              "length": 914400,
+              "width": 508000,
+              "quantity": 1,
+              "grainLocked": true
+            },
+            {
+              "id": "carcass-shelf",
+              "name": "Shelf",
+              "length": 863600,
+              "width": 457200,
+              "quantity": 2,
+              "grainLocked": true
+            }
+          ],
+          "stock": [
+            {
+              "id": "birch-4x8",
+              "name": "4x8 Birch Ply",
+              "length": 2438400,
+              "width": 1219200,
+              "price": 7800,
+              "ownedQuantity": 0
+            }
+          ],
+          "kerf": 3175,
+          "trim": 12700,
+          "minOffcut": {
+            "shortSide": 152400,
+            "longSide": 304800
+          },
+          "layout": "cheapest"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "materials": [
+      {
+        "id": "hardwood-frame",
+        "name": "Maple Frame",
+        "kind": "board",
+        "result": {
+          "plans": [
+            {
+              "stockId": "maple-8ft",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 3500,
+              "usedLength": 2305050,
+              "wasteLength": 133350,
+              "offcuts": [],
+              "cuts": [
+                {
+                  "partId": "frame-leg",
+                  "length": 762000
+                },
+                {
+                  "partId": "frame-leg",
+                  "length": 762000
+                },
+                {
+                  "partId": "frame-leg",
+                  "length": 762000
+                }
+              ]
+            },
+            {
+              "stockId": "maple-8ft",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 3500,
+              "usedLength": 2000250,
+              "wasteLength": 438150,
+              "offcuts": [
+                438150
+              ],
+              "cuts": [
+                {
+                  "partId": "frame-leg",
+                  "length": 762000
+                },
+                {
+                  "partId": "frame-rail",
+                  "length": 609600
+                },
+                {
+                  "partId": "frame-rail",
+                  "length": 609600
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "totalCost": 7000,
+          "verification": {
+            "valid": true,
+            "errors": []
+          }
+        }
+      },
+      {
+        "id": "plywood-carcass",
+        "name": "Birch Plywood",
+        "kind": "sheet",
+        "result": {
+          "plans": [
+            {
+              "stockId": "birch-4x8",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 7800,
+              "usedArea": 1254191040000,
+              "wasteArea": 1718706240000,
+              "layout": "strips",
+              "placements": [
+                {
+                  "partId": "carcass-top",
+                  "rect": {
+                    "x": 12700,
+                    "y": 12700,
+                    "width": 508000,
+                    "height": 914400
+                  },
+                  "rotated": false
+                },
+                {
+                  "partId": "carcass-shelf",
+                  "rect": {
+                    "x": 523875,
+                    "y": 12700,
+                    "width": 457200,
+                    "height": 863600
+                  },
+                  "rotated": false
+                },
+                {
+                  "partId": "carcass-shelf",
+                  "rect": {
+                    "x": 523875,
+                    "y": 879475,
+                    "width": 457200,
+                    "height": 863600
+                  },
+                  "rotated": false
+                }
+              ],
+              "cutTree": {
+                "type": "cut",
+                "axis": "x",
+                "at": 508000,
+                "kerf": 3175,
+                "before": {
+                  "type": "cut",
+                  "axis": "y",
+                  "at": 914400,
+                  "kerf": 3175,
+                  "before": {
+                    "type": "part",
+                    "partId": "carcass-top",
+                    "rect": {
+                      "x": 12700,
+                      "y": 12700,
+                      "width": 508000,
+                      "height": 914400
+                    },
+                    "rotated": false
+                  },
+                  "after": {
+                    "type": "offcut",
+                    "rect": {
+                      "x": 12700,
+                      "y": 930275,
+                      "width": 508000,
+                      "height": 1495425
+                    }
+                  }
+                },
+                "after": {
+                  "type": "cut",
+                  "axis": "x",
+                  "at": 457200,
+                  "kerf": 3175,
+                  "before": {
+                    "type": "cut",
+                    "axis": "y",
+                    "at": 863600,
+                    "kerf": 3175,
+                    "before": {
+                      "type": "part",
+                      "partId": "carcass-shelf",
+                      "rect": {
+                        "x": 523875,
+                        "y": 12700,
+                        "width": 457200,
+                        "height": 863600
+                      },
+                      "rotated": false
+                    },
+                    "after": {
+                      "type": "cut",
+                      "axis": "y",
+                      "at": 863600,
+                      "kerf": 3175,
+                      "before": {
+                        "type": "part",
+                        "partId": "carcass-shelf",
+                        "rect": {
+                          "x": 523875,
+                          "y": 879475,
+                          "width": 457200,
+                          "height": 863600
+                        },
+                        "rotated": false
+                      },
+                      "after": {
+                        "type": "offcut",
+                        "rect": {
+                          "x": 523875,
+                          "y": 1746250,
+                          "width": 457200,
+                          "height": 679450
+                        }
+                      }
+                    }
+                  },
+                  "after": {
+                    "type": "offcut",
+                    "rect": {
+                      "x": 984250,
+                      "y": 12700,
+                      "width": 222250,
+                      "height": 2413000
+                    }
+                  }
+                }
+              },
+              "offcuts": [
+                {
+                  "x": 12700,
+                  "y": 930275,
+                  "width": 508000,
+                  "height": 1495425
+                },
+                {
+                  "x": 523875,
+                  "y": 1746250,
+                  "width": 457200,
+                  "height": 679450
+                },
+                {
+                  "x": 984250,
+                  "y": 12700,
+                  "width": 222250,
+                  "height": 2413000
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "totalCost": 7800,
+          "verification": {
+            "valid": true,
+            "errors": []
+          }
+        }
+      }
+    ],
+    "totalCost": 14800,
+    "warnings": [],
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

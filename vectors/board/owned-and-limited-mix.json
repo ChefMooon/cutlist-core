@@ -1,0 +1,124 @@
+{
+  "description": "Combines zero-cost owned stock, a quantity-limited discounted stock option, and unlimited fallback stock to fulfill all board parts at minimum cost.",
+  "input": {
+    "parts": [
+      {
+        "id": "stile",
+        "name": "Stile",
+        "length": 1016000,
+        "quantity": 4
+      },
+      {
+        "id": "rail",
+        "name": "Rail",
+        "length": 762000,
+        "quantity": 3
+      }
+    ],
+    "stock": [
+      {
+        "id": "pine-owned-limited",
+        "name": "Pine 8ft (1 owned, max 1 buy)",
+        "length": 2438400,
+        "price": 700,
+        "priceBasis": "piece",
+        "ownedQuantity": 1,
+        "quantityLimit": 1
+      },
+      {
+        "id": "pine-standard",
+        "name": "Pine 8ft Standard",
+        "length": 2438400,
+        "price": 1100,
+        "priceBasis": "piece",
+        "ownedQuantity": 0
+      },
+      {
+        "id": "pine-short",
+        "name": "Pine 6ft",
+        "length": 1828800,
+        "price": 850,
+        "priceBasis": "piece",
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 12700,
+    "minOffcut": 254000
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "pine-owned-limited",
+        "stockCount": 1,
+        "ownedUsed": 1,
+        "cost": 0,
+        "usedLength": 2047875,
+        "wasteLength": 390525,
+        "offcuts": [
+          390525
+        ],
+        "cuts": [
+          {
+            "partId": "stile",
+            "length": 1016000
+          },
+          {
+            "partId": "stile",
+            "length": 1016000
+          }
+        ]
+      },
+      {
+        "stockId": "pine-owned-limited",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 700,
+        "usedLength": 2047875,
+        "wasteLength": 390525,
+        "offcuts": [
+          390525
+        ],
+        "cuts": [
+          {
+            "partId": "stile",
+            "length": 1016000
+          },
+          {
+            "partId": "stile",
+            "length": 1016000
+          }
+        ]
+      },
+      {
+        "stockId": "pine-standard",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 1100,
+        "usedLength": 2305050,
+        "wasteLength": 133350,
+        "offcuts": [],
+        "cuts": [
+          {
+            "partId": "rail",
+            "length": 762000
+          },
+          {
+            "partId": "rail",
+            "length": 762000
+          },
+          {
+            "partId": "rail",
+            "length": 762000
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 1800,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

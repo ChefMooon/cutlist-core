@@ -1,0 +1,67 @@
+{
+  "description": "Reports an oversize warning and failed verification when a required part exceeds usable length of every available board stock.",
+  "input": {
+    "parts": [
+      {
+        "id": "short-rail",
+        "name": "Short Rail",
+        "length": 762000,
+        "quantity": 1
+      },
+      {
+        "id": "long-beam",
+        "name": "Oversize Beam",
+        "length": 2540000,
+        "quantity": 1
+      }
+    ],
+    "stock": [
+      {
+        "id": "board-8ft",
+        "name": "8ft Board",
+        "length": 2438400,
+        "price": 900,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 25400,
+    "minOffcut": 304800
+  },
+  "expected": {
+    "plans": [],
+    "warnings": [
+      {
+        "code": "oversize",
+        "message": "Oversize Beam does not fit available stock length or cross-section.",
+        "partId": "long-beam"
+      },
+      {
+        "code": "invalid-plan",
+        "message": "Part quantity mismatch: short-rail",
+        "partId": "short-rail"
+      },
+      {
+        "code": "invalid-plan",
+        "message": "Part quantity mismatch: long-beam",
+        "partId": "long-beam"
+      }
+    ],
+    "totalCost": 0,
+    "verification": {
+      "valid": false,
+      "errors": [
+        {
+          "code": "part-quantity-mismatch",
+          "message": "Part quantity mismatch: short-rail",
+          "partId": "short-rail"
+        },
+        {
+          "code": "part-quantity-mismatch",
+          "message": "Part quantity mismatch: long-beam",
+          "partId": "long-beam"
+        }
+      ]
+    }
+  }
+}

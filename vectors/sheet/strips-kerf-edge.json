@@ -1,0 +1,107 @@
+{
+  "description": "Accepts a strips layout where the final cut kerf reaches the usable sheet boundary.",
+  "input": {
+    "parts": [
+      {
+        "id": "edge-panel",
+        "name": "Edge Panel",
+        "length": 100,
+        "width": 50,
+        "quantity": 1
+      }
+    ],
+    "stock": [
+      {
+        "id": "stock-edge",
+        "name": "Edge Stock",
+        "length": 101,
+        "width": 200,
+        "price": 1000,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3,
+    "trim": 0,
+    "layout": "simplestCuts"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "stock-edge",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 1000,
+        "usedArea": 5000,
+        "wasteArea": 15200,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "edge-panel",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 50,
+              "height": 100
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 50,
+          "kerf": 3,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 100,
+            "kerf": 3,
+            "before": {
+              "type": "part",
+              "partId": "edge-panel",
+              "rect": {
+                "x": 0,
+                "y": 0,
+                "width": 50,
+                "height": 100
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 0,
+                "y": 103,
+                "width": 50,
+                "height": 0
+              }
+            }
+          },
+          "after": {
+            "type": "offcut",
+            "rect": {
+              "x": 53,
+              "y": 0,
+              "width": 147,
+              "height": 101
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 53,
+            "y": 0,
+            "width": 147,
+            "height": 101
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 1000,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

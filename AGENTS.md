@@ -12,11 +12,11 @@ Before planning or implementing a change, read `VISION.md` (and `STRATEGY.md` if
 - Never push, tag or publish to npm without the owner's explicit instruction.
 
 ## Validation
-- No build or test commands exist yet. Once they do, they live in the README Development section; link it, do not copy.
+- Run the commands listed in [README.md#development](README.md#development).
 
 ## Documentation
 - [VISION.md](VISION.md): what the library is and refuses; read before planning any change
 - [STRATEGY.md](STRATEGY.md): what is wanted now; read after the vision to see if a change is in the current bets
 - [README](README.md): status, install, rules, contributing
-- [Architecture](docs/ARCHITECTURE.md): the planned shape; read before structural changes
+- [Architecture](docs/ARCHITECTURE.md): the library shape and component boundaries; read before structural changes
 - [Changelog](CHANGELOG.md): released changes; follow its format when adding an entry

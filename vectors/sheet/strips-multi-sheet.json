@@ -1,0 +1,482 @@
+{
+  "description": "Packs repeated sheet parts across multiple sheets in simplestCuts strip layout.",
+  "input": {
+    "parts": [
+      {
+        "id": "door",
+        "name": "Door",
+        "length": 600,
+        "width": 300,
+        "quantity": 4,
+        "grainLocked": true
+      },
+      {
+        "id": "shelf",
+        "name": "Shelf",
+        "length": 500,
+        "width": 300,
+        "quantity": 5,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "sheet-std",
+        "name": "Standard Sheet",
+        "length": 1200,
+        "width": 700,
+        "price": 4500,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3,
+    "trim": 10,
+    "minOffcut": {
+      "shortSide": 50,
+      "longSide": 100
+    },
+    "layout": "simplestCuts"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "sheet-std",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4500,
+        "usedArea": 660000,
+        "wasteArea": 180000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "door",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "width": 300,
+              "height": 600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 10,
+              "y": 613,
+              "width": 300,
+              "height": 500
+            },
+            "rotated": false
+          },
+          {
+            "partId": "door",
+            "rect": {
+              "x": 313,
+              "y": 10,
+              "width": 300,
+              "height": 600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 313,
+              "y": 613,
+              "width": 300,
+              "height": 500
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 300,
+          "kerf": 3,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 600,
+            "kerf": 3,
+            "before": {
+              "type": "part",
+              "partId": "door",
+              "rect": {
+                "x": 10,
+                "y": 10,
+                "width": 300,
+                "height": 600
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "cut",
+              "axis": "y",
+              "at": 500,
+              "kerf": 3,
+              "before": {
+                "type": "part",
+                "partId": "shelf",
+                "rect": {
+                  "x": 10,
+                  "y": 613,
+                  "width": 300,
+                  "height": 500
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "offcut",
+                "rect": {
+                  "x": 10,
+                  "y": 1116,
+                  "width": 300,
+                  "height": 74
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "cut",
+            "axis": "x",
+            "at": 300,
+            "kerf": 3,
+            "before": {
+              "type": "cut",
+              "axis": "y",
+              "at": 600,
+              "kerf": 3,
+              "before": {
+                "type": "part",
+                "partId": "door",
+                "rect": {
+                  "x": 313,
+                  "y": 10,
+                  "width": 300,
+                  "height": 600
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "y",
+                "at": 500,
+                "kerf": 3,
+                "before": {
+                  "type": "part",
+                  "partId": "shelf",
+                  "rect": {
+                    "x": 313,
+                    "y": 613,
+                    "width": 300,
+                    "height": 500
+                  },
+                  "rotated": false
+                },
+                "after": {
+                  "type": "offcut",
+                  "rect": {
+                    "x": 313,
+                    "y": 1116,
+                    "width": 300,
+                    "height": 74
+                  }
+                }
+              }
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 616,
+                "y": 10,
+                "width": 74,
+                "height": 1180
+              }
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 10,
+            "y": 1116,
+            "width": 300,
+            "height": 74
+          },
+          {
+            "x": 313,
+            "y": 1116,
+            "width": 300,
+            "height": 74
+          },
+          {
+            "x": 616,
+            "y": 10,
+            "width": 74,
+            "height": 1180
+          }
+        ]
+      },
+      {
+        "stockId": "sheet-std",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4500,
+        "usedArea": 660000,
+        "wasteArea": 180000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "door",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "width": 300,
+              "height": 600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 10,
+              "y": 613,
+              "width": 300,
+              "height": 500
+            },
+            "rotated": false
+          },
+          {
+            "partId": "door",
+            "rect": {
+              "x": 313,
+              "y": 10,
+              "width": 300,
+              "height": 600
+            },
+            "rotated": false
+          },
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 313,
+              "y": 613,
+              "width": 300,
+              "height": 500
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 300,
+          "kerf": 3,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 600,
+            "kerf": 3,
+            "before": {
+              "type": "part",
+              "partId": "door",
+              "rect": {
+                "x": 10,
+                "y": 10,
+                "width": 300,
+                "height": 600
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "cut",
+              "axis": "y",
+              "at": 500,
+              "kerf": 3,
+              "before": {
+                "type": "part",
+                "partId": "shelf",
+                "rect": {
+                  "x": 10,
+                  "y": 613,
+                  "width": 300,
+                  "height": 500
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "offcut",
+                "rect": {
+                  "x": 10,
+                  "y": 1116,
+                  "width": 300,
+                  "height": 74
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "cut",
+            "axis": "x",
+            "at": 300,
+            "kerf": 3,
+            "before": {
+              "type": "cut",
+              "axis": "y",
+              "at": 600,
+              "kerf": 3,
+              "before": {
+                "type": "part",
+                "partId": "door",
+                "rect": {
+                  "x": 313,
+                  "y": 10,
+                  "width": 300,
+                  "height": 600
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "y",
+                "at": 500,
+                "kerf": 3,
+                "before": {
+                  "type": "part",
+                  "partId": "shelf",
+                  "rect": {
+                    "x": 313,
+                    "y": 613,
+                    "width": 300,
+                    "height": 500
+                  },
+                  "rotated": false
+                },
+                "after": {
+                  "type": "offcut",
+                  "rect": {
+                    "x": 313,
+                    "y": 1116,
+                    "width": 300,
+                    "height": 74
+                  }
+                }
+              }
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 616,
+                "y": 10,
+                "width": 74,
+                "height": 1180
+              }
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 10,
+            "y": 1116,
+            "width": 300,
+            "height": 74
+          },
+          {
+            "x": 313,
+            "y": 1116,
+            "width": 300,
+            "height": 74
+          },
+          {
+            "x": 616,
+            "y": 10,
+            "width": 74,
+            "height": 1180
+          }
+        ]
+      },
+      {
+        "stockId": "sheet-std",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4500,
+        "usedArea": 150000,
+        "wasteArea": 690000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "shelf",
+            "rect": {
+              "x": 10,
+              "y": 10,
+              "width": 300,
+              "height": 500
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 300,
+          "kerf": 3,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 500,
+            "kerf": 3,
+            "before": {
+              "type": "part",
+              "partId": "shelf",
+              "rect": {
+                "x": 10,
+                "y": 10,
+                "width": 300,
+                "height": 500
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 10,
+                "y": 513,
+                "width": 300,
+                "height": 677
+              }
+            }
+          },
+          "after": {
+            "type": "offcut",
+            "rect": {
+              "x": 313,
+              "y": 10,
+              "width": 377,
+              "height": 1180
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 10,
+            "y": 513,
+            "width": 300,
+            "height": 677
+          },
+          {
+            "x": 313,
+            "y": 10,
+            "width": 377,
+            "height": 1180
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 13500,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

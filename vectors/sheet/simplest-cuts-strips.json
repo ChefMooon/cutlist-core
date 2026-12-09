@@ -1,0 +1,282 @@
+{
+  "description": "Selects strip-based rip-then-crosscut layout under simplestCuts preference for equal-width panels.",
+  "input": {
+    "parts": [
+      {
+        "id": "strip-a",
+        "name": "Shelf A",
+        "length": 558800,
+        "width": 381000,
+        "quantity": 3,
+        "grainLocked": true
+      },
+      {
+        "id": "strip-b",
+        "name": "Shelf B",
+        "length": 508000,
+        "width": 381000,
+        "quantity": 3,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "ply-4x8",
+        "name": "4x8 Plywood",
+        "length": 2438400,
+        "width": 1219200,
+        "price": 6400,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 12700,
+    "minOffcut": {
+      "shortSide": 152400,
+      "longSide": 304800
+    },
+    "layout": "simplestCuts"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "ply-4x8",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 6400,
+        "usedArea": 1219352400000,
+        "wasteArea": 1753544880000,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "strip-a",
+            "rect": {
+              "x": 12700,
+              "y": 12700,
+              "width": 381000,
+              "height": 558800
+            },
+            "rotated": false
+          },
+          {
+            "partId": "strip-a",
+            "rect": {
+              "x": 12700,
+              "y": 574675,
+              "width": 381000,
+              "height": 558800
+            },
+            "rotated": false
+          },
+          {
+            "partId": "strip-a",
+            "rect": {
+              "x": 12700,
+              "y": 1136650,
+              "width": 381000,
+              "height": 558800
+            },
+            "rotated": false
+          },
+          {
+            "partId": "strip-b",
+            "rect": {
+              "x": 12700,
+              "y": 1698625,
+              "width": 381000,
+              "height": 508000
+            },
+            "rotated": false
+          },
+          {
+            "partId": "strip-b",
+            "rect": {
+              "x": 396875,
+              "y": 12700,
+              "width": 381000,
+              "height": 508000
+            },
+            "rotated": false
+          },
+          {
+            "partId": "strip-b",
+            "rect": {
+              "x": 396875,
+              "y": 523875,
+              "width": 381000,
+              "height": 508000
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 381000,
+          "kerf": 3175,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 558800,
+            "kerf": 3175,
+            "before": {
+              "type": "part",
+              "partId": "strip-a",
+              "rect": {
+                "x": 12700,
+                "y": 12700,
+                "width": 381000,
+                "height": 558800
+              },
+              "rotated": false
+            },
+            "after": {
+              "type": "cut",
+              "axis": "y",
+              "at": 558800,
+              "kerf": 3175,
+              "before": {
+                "type": "part",
+                "partId": "strip-a",
+                "rect": {
+                  "x": 12700,
+                  "y": 574675,
+                  "width": 381000,
+                  "height": 558800
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "y",
+                "at": 558800,
+                "kerf": 3175,
+                "before": {
+                  "type": "part",
+                  "partId": "strip-a",
+                  "rect": {
+                    "x": 12700,
+                    "y": 1136650,
+                    "width": 381000,
+                    "height": 558800
+                  },
+                  "rotated": false
+                },
+                "after": {
+                  "type": "cut",
+                  "axis": "y",
+                  "at": 508000,
+                  "kerf": 3175,
+                  "before": {
+                    "type": "part",
+                    "partId": "strip-b",
+                    "rect": {
+                      "x": 12700,
+                      "y": 1698625,
+                      "width": 381000,
+                      "height": 508000
+                    },
+                    "rotated": false
+                  },
+                  "after": {
+                    "type": "offcut",
+                    "rect": {
+                      "x": 12700,
+                      "y": 2209800,
+                      "width": 381000,
+                      "height": 215900
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "cut",
+            "axis": "x",
+            "at": 381000,
+            "kerf": 3175,
+            "before": {
+              "type": "cut",
+              "axis": "y",
+              "at": 508000,
+              "kerf": 3175,
+              "before": {
+                "type": "part",
+                "partId": "strip-b",
+                "rect": {
+                  "x": 396875,
+                  "y": 12700,
+                  "width": 381000,
+                  "height": 508000
+                },
+                "rotated": false
+              },
+              "after": {
+                "type": "cut",
+                "axis": "y",
+                "at": 508000,
+                "kerf": 3175,
+                "before": {
+                  "type": "part",
+                  "partId": "strip-b",
+                  "rect": {
+                    "x": 396875,
+                    "y": 523875,
+                    "width": 381000,
+                    "height": 508000
+                  },
+                  "rotated": false
+                },
+                "after": {
+                  "type": "offcut",
+                  "rect": {
+                    "x": 396875,
+                    "y": 1035050,
+                    "width": 381000,
+                    "height": 1390650
+                  }
+                }
+              }
+            },
+            "after": {
+              "type": "offcut",
+              "rect": {
+                "x": 781050,
+                "y": 12700,
+                "width": 425450,
+                "height": 2413000
+              }
+            }
+          }
+        },
+        "offcuts": [
+          {
+            "x": 12700,
+            "y": 2209800,
+            "width": 381000,
+            "height": 215900
+          },
+          {
+            "x": 396875,
+            "y": 1035050,
+            "width": 381000,
+            "height": 1390650
+          },
+          {
+            "x": 781050,
+            "y": 12700,
+            "width": 425450,
+            "height": 2413000
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 6400,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

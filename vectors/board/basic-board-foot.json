@@ -1,0 +1,153 @@
+{
+  "description": "Optimizes hardwood parts against board-foot priced stock using unitsPerInch: 25400, with kerf, end trim, and minimum offcut tracking.",
+  "input": {
+    "parts": [
+      {
+        "id": "leg",
+        "name": "Table Leg",
+        "length": 711200,
+        "quantity": 4,
+        "crossSection": {
+          "width": 38100,
+          "thickness": 38100
+        }
+      },
+      {
+        "id": "apron-long",
+        "name": "Long Apron",
+        "length": 1066800,
+        "quantity": 2,
+        "crossSection": {
+          "width": 88900,
+          "thickness": 19050
+        }
+      },
+      {
+        "id": "apron-short",
+        "name": "Short Apron",
+        "length": 558800,
+        "quantity": 2,
+        "crossSection": {
+          "width": 88900,
+          "thickness": 19050
+        }
+      }
+    ],
+    "stock": [
+      {
+        "id": "walnut-8ft",
+        "name": "8/4 Walnut 8ft",
+        "length": 2438400,
+        "width": 152400,
+        "thickness": 44450,
+        "price": 950,
+        "priceBasis": "board-foot",
+        "ownedQuantity": 0
+      },
+      {
+        "id": "walnut-6ft",
+        "name": "8/4 Walnut 6ft",
+        "length": 1828800,
+        "width": 139700,
+        "thickness": 44450,
+        "price": 950,
+        "priceBasis": "board-foot",
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 25400,
+    "minOffcut": 304800,
+    "unitsPerInch": 25400
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "walnut-6ft",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4572,
+        "usedLength": 1806575,
+        "wasteLength": 22225,
+        "offcuts": [],
+        "cuts": [
+          {
+            "partId": "apron-long",
+            "length": 1066800
+          },
+          {
+            "partId": "leg",
+            "length": 711200
+          }
+        ]
+      },
+      {
+        "stockId": "walnut-6ft",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4572,
+        "usedLength": 1806575,
+        "wasteLength": 22225,
+        "offcuts": [],
+        "cuts": [
+          {
+            "partId": "apron-long",
+            "length": 1066800
+          },
+          {
+            "partId": "leg",
+            "length": 711200
+          }
+        ]
+      },
+      {
+        "stockId": "walnut-6ft",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4572,
+        "usedLength": 1450975,
+        "wasteLength": 377825,
+        "offcuts": [
+          377825
+        ],
+        "cuts": [
+          {
+            "partId": "leg",
+            "length": 711200
+          },
+          {
+            "partId": "leg",
+            "length": 711200
+          }
+        ]
+      },
+      {
+        "stockId": "walnut-6ft",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 4572,
+        "usedLength": 1146175,
+        "wasteLength": 682625,
+        "offcuts": [
+          682625
+        ],
+        "cuts": [
+          {
+            "partId": "apron-short",
+            "length": 558800
+          },
+          {
+            "partId": "apron-short",
+            "length": 558800
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 18288,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "description": "Treats zero-priced sheet stock with no owned quantity as unpriced, reporting missing-price and capacity warnings.",
+  "input": {
+    "parts": [
+      {
+        "id": "panel-a",
+        "name": "Panel A",
+        "length": 609600,
+        "width": 304800,
+        "quantity": 1,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "ply-zero",
+        "name": "Unpriced Ply",
+        "length": 2438400,
+        "width": 1219200,
+        "price": 0,
+        "ownedQuantity": 0
+      }
+    ],
+    "kerf": 3175,
+    "trim": 12700,
+    "layout": "cheapest"
+  },
+  "expected": {
+    "plans": [],
+    "warnings": [
+      {
+        "code": "missing-price",
+        "message": "Sheet stock requires a positive price or remaining owned quantity"
+      },
+      {
+        "code": "capacity",
+        "message": "Available owned and limited sheet quantities are insufficient"
+      },
+      {
+        "code": "invalid-plan",
+        "message": "Part quantity mismatch: panel-a",
+        "partId": "panel-a"
+      }
+    ],
+    "totalCost": 0,
+    "verification": {
+      "valid": false,
+      "errors": [
+        {
+          "code": "part-quantity-mismatch",
+          "message": "Part quantity mismatch: panel-a",
+          "partId": "panel-a"
+        }
+      ]
+    }
+  }
+}

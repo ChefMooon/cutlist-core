@@ -1,27 +1,32 @@
 # cutlist-core Architecture
 
-**Status: planned.** No library code exists in this repository yet. Every component below is planned unless it says otherwise; nothing here describes shipped behavior. The code is to be extracted from PlankPlan Studio, as set out in [STRATEGY.md](../STRATEGY.md).
+**Status: pre-release (`v0.1.0` implemented, not yet published to npm).** The library code, independent verifiers, output formatters, unit helpers, golden vectors, and build/test tooling are extracted and implemented in this repository. The package has not yet been published to npm.
 
 ## 1. Shape
 
 A single pure TypeScript package, `@chefmooon/cutlist-core`, with no runtime dependency on any application. Plain data goes in and plain data comes out ([VISION.md](../VISION.md), "The core is plain data in, plain data out").
 
-## 2. Components (all planned)
+## 2. Components
 
-| Component | Owns | Must not |
-|---|---|---|
-| Core types | Narrow, JSON-serializable input and result types; integer measures in one caller-chosen unit | Import application models, 3D design schema or persistence types |
-| Linear optimizer | Cutting parts from boards (one-dimensional stock) at minimum cost | Look up prices or perform I/O |
-| Sheet optimizer | Cutting parts from sheets (two-dimensional stock) at minimum cost | Look up prices or perform I/O |
-| Verifier | Independently checking a plan against its input; part of the public API | Share code paths with an optimizer that would let it repeat the optimizer's mistakes |
-| CSV/JSON output | Serializing plans and results to CSV and JSON | Write files or touch storage |
-| Golden vectors | JSON input with expected output covering board, sheet and verification-failure cases | Depend on a particular implementation language |
+| Component | Module | Owns | Must not |
+|---|---|---|---|
+| Public entry | `src/index.ts` | Re-exporting the public functions, unit constants/helpers, and types | Expose internal helpers or application-specific types |
+| Core types | `src/types.ts` | Flat, JSON-serializable input, plan, warning, verification, and result types; integer measures in one caller-chosen unit | Import application models, 3D design schema, or persistence types |
+| Unit helpers | `src/units.ts` | `UM_PER_INCH`, inch/millimeter/micrometer conversions, and integer `boardFootPrice` calculation | Use floating-point cutlist measures outside explicit conversion helpers |
+| Input validation | `src/validate.ts` | Structural and integer-range validation for board, sheet, and project inputs (including the `10,000` per-part quantity cap) | Mutate caller inputs or hide invalid fields |
+| Linear optimizer | `src/board.ts` | Cutting parts from boards (`optimizeBoards`) across owned and purchased stock at minimum cost, returning embedded verification | Look up prices, perform I/O, or skip `verifyBoardPlan` |
+| Sheet optimizer | `src/sheet.ts` | Cutting parts from sheets (`optimizeSheets`) using guillotine and strip layouts (`cheapest` / `simplestCuts`), returning embedded verification | Look up prices, perform I/O, or skip `verifySheetPlan` |
+| Board verifier | `src/verify-board.ts` | Independently verifying board plans (`verifyBoardPlan`: quantities, lengths, cross-section fit, offcuts, inventory, and costs) | Import from `src/board.ts` or share optimizer code paths |
+| Sheet verifier | `src/verify-sheet.ts` | Independently verifying sheet plans (`verifySheetPlan`: quantities, bounds, grain lock, guillotine cut tree, overlaps, areas, inventory, and costs) | Import from `src/sheet.ts` or share optimizer code paths |
+| Multi-material wrapper | `src/project.ts` | Orchestrating mixed board and sheet materials (`optimizeProject`) and aggregating total cost, warnings, and verification | Bypass per-material verification or invent cross-material stock sharing |
+| CSV/JSON output | `src/output.ts` | Serializing board, sheet, and project plans/results (`formatCutCsv`, `formatResultJson`) | Write files or touch storage |
+| Golden vectors | `vectors/` | Shared JSON inputs and expected outputs covering board, sheet, project, and verification-failure cases | Depend on a particular implementation language |
 
-## 3. Key flow (planned)
+## 3. Key flow
 
-1. The caller passes parts, stock, prices and settings as plain data.
-2. An optimizer returns a plan.
-3. The verifier checks the plan, and the result carries the verification outcome. A plan that fails verification is reported as failed and never presented as valid.
+1. The caller passes parts, stock, prices, and settings as plain JSON-serializable data.
+2. `optimizeBoards`, `optimizeSheets`, or `optimizeProject` validates input, computes plans, and delegates to the corresponding independent verifier (`verifyBoardPlan` / `verifySheetPlan`).
+3. Every result embeds its `verification` outcome (`{ valid, errors }`). A plan that fails verification is reported as failed and never presented as valid.
 
 ## 4. Boundaries and invariants
 
@@ -32,6 +37,5 @@ A single pure TypeScript package, `@chefmooon/cutlist-core`, with no runtime dep
 
 ## 5. Known gaps
 
-- No code, build or test tooling exists yet.
-- The public type set is not yet defined.
-- Golden vectors are not yet written.
+- Package has not yet been tagged or published to npm as `v0.1.0`.
+- Optional adoption by PlankPlan Studio (replacing its embedded cutlist logic with `@chefmooon/cutlist-core`) has not yet been performed.

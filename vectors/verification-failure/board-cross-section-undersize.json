@@ -1,0 +1,63 @@
+{
+  "description": "Fails board verification when a part cross-section exceeds the assigned stock width and thickness in both orientations.",
+  "kind": "verify-board",
+  "input": {
+    "problem": {
+      "parts": [
+        {
+          "id": "thick-rail",
+          "name": "Thick Rail",
+          "length": 914400,
+          "quantity": 1,
+          "crossSection": {
+            "width": 101600,
+            "thickness": 50800
+          }
+        }
+      ],
+      "stock": [
+        {
+          "id": "narrow-stock",
+          "name": "2x3 Stock",
+          "length": 2438400,
+          "width": 63500,
+          "thickness": 38100,
+          "price": 800,
+          "ownedQuantity": 0
+        }
+      ],
+      "kerf": 3175,
+      "trim": 12700,
+      "minOffcut": 304800
+    },
+    "plans": [
+      {
+        "stockId": "narrow-stock",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 800,
+        "usedLength": 927100,
+        "wasteLength": 1511300,
+        "offcuts": [
+          1511300
+        ],
+        "cuts": [
+          {
+            "partId": "thick-rail",
+            "length": 914400
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      {
+        "code": "cross-section-undersize",
+        "message": "Stock cross-section is undersized: 2x3 Stock for Thick Rail",
+        "partId": "thick-rail"
+      }
+    ]
+  }
+}
