@@ -1,0 +1,55 @@
+{
+  "description": "Rejects a board stock reference to a sheet pool.",
+  "input": {
+    "stockPools": [
+      {
+        "id": "pool-a",
+        "kind": "sheet"
+      }
+    ],
+    "materials": [
+      {
+        "id": "material-a",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "part-a",
+              "length": 90,
+              "quantity": 1
+            }
+          ],
+          "stock": [
+            {
+              "id": "stock-a",
+              "length": 100,
+              "price": 10,
+              "poolId": "pool-a"
+            }
+          ],
+          "kerf": 0,
+          "trim": 0
+        }
+      }
+    ]
+  },
+  "expected": {
+    "materials": [],
+    "totalCost": 0,
+    "warnings": [
+      {
+        "code": "invalid-input",
+        "message": "Material 0 stock 0 uses a pool of another kind"
+      }
+    ],
+    "verification": {
+      "valid": false,
+      "errors": [
+        {
+          "code": "pool-kind-mismatch",
+          "message": "Material 0 stock 0 uses a pool of another kind"
+        }
+      ]
+    }
+  }
+}

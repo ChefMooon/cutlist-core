@@ -7,6 +7,7 @@ import {
   optimizeProject,
   optimizeSheets,
   verifyBoardPlan,
+  verifyProjectPools,
   verifySheetPlan,
 } from '../src/index.js';
 import type {
@@ -38,6 +39,12 @@ type VerificationFailureVector =
       description: string;
       kind: 'verify-sheet';
       input: { problem: SheetProblem; plans: SheetPlan[] };
+      expected: VerificationResult;
+    }
+  | {
+      description: string;
+      kind: 'verify-project-pools';
+      input: { problem: ProjectProblem; result: ProjectResult };
       expected: VerificationResult;
     };
 
@@ -114,7 +121,9 @@ describe('golden vectors: verification-failure', () => {
       const actual =
         data.kind === 'verify-board'
           ? verifyBoardPlan(data.input.problem, data.input.plans)
-          : verifySheetPlan(data.input.problem, data.input.plans);
+          : data.kind === 'verify-sheet'
+            ? verifySheetPlan(data.input.problem, data.input.plans)
+            : verifyProjectPools(data.input.problem, data.input.result);
       expect(actual).toEqual(data.expected);
     });
   }

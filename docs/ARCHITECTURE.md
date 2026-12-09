@@ -18,7 +18,8 @@ A single pure TypeScript package, `@chefmooon/cutlist-core`, with no runtime dep
 | Sheet optimizer | `src/sheet.ts` | Cutting parts from sheets (`optimizeSheets`) using guillotine and strip layouts (`cheapest` / `simplestCuts`); skips parts without usable width or length with `missing-width` / `missing-length`, and returns embedded verification | Look up prices, perform I/O, or skip `verifySheetPlan` |
 | Board verifier | `src/verify-board.ts` | Independently verifying board plans (`verifyBoardPlan`: quantities, lengths, cross-section fit, offcuts, inventory, and costs); reports missing dimensions and distinct cut-length mismatches | Import from `src/board.ts` or share optimizer code paths |
 | Sheet verifier | `src/verify-sheet.ts` | Independently verifying sheet plans (`verifySheetPlan`: quantities, bounds, grain lock, guillotine cut tree, overlaps, areas, inventory, and costs); reports missing part width or length | Import from `src/sheet.ts` or share optimizer code paths |
-| Multi-material wrapper | `src/project.ts` | Orchestrating mixed board and sheet materials (`optimizeProject`) and aggregating total cost, warnings, and verification | Bypass per-material verification or invent cross-material stock sharing |
+| Multi-material wrapper | `src/project.ts` | Orchestrating mixed board and sheet materials (`optimizeProject`); applying explicit stock-pool allocations in material array order; aggregating total cost, warnings, pool usage, and verification | Bypass per-material verification or share stock implicitly by matching stock ids |
+| Project pool verifier | `src/verify-pools.ts` | Independently verifying shared pool usage and its public report (`verifyProjectPools`), including owned quantity and purchase limits | Import optimizer code paths or infer sharing from matching stock ids |
 | CSV/JSON output | `src/output.ts` | Serializing board, sheet, and project plans/results (`cutRows`, `formatCutCsv`, `formatResultJson`) | Write files or touch storage |
 | Golden vectors | `vectors/` | Shared JSON inputs and expected outputs covering board, sheet, project, and verification-failure cases | Depend on a particular implementation language |
 
@@ -27,8 +28,9 @@ Warning and verification error codes and their message wording rules are catalog
 ## 3. Key flow
 
 1. The caller passes parts, stock, prices, and settings as plain JSON-serializable data.
-2. `optimizeBoards`, `optimizeSheets`, or `optimizeProject` validates input, computes plans, and delegates to the corresponding independent verifier (`verifyBoardPlan` / `verifySheetPlan`).
-3. Every result embeds its `verification` outcome (`{ valid, errors }`). A plan that fails verification is reported as failed and never presented as valid.
+2. `optimizeBoards`, `optimizeSheets`, or `optimizeProject` validates input and computes plans. A project may declare `stockPools` and reference them explicitly with material stock `poolId` values; the wrapper allocates each pool's remaining owned quantity and purchase limit in material array order.
+3. Board and sheet plans delegate to their independent verifiers (`verifyBoardPlan` / `verifySheetPlan`). Project results additionally delegate pool usage and reported totals to `verifyProjectPools` in `src/verify-pools.ts`.
+4. Every result embeds its `verification` outcome (`{ valid, errors }`). A plan that fails verification is reported as failed and never presented as valid. Stock is not shared implicitly when stock ids happen to match.
 
 ## 4. Boundaries and invariants
 

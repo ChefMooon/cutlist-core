@@ -113,6 +113,7 @@ function validateBoard(value: unknown): void {
     expectOptionalInt(stock, 'price', path, 0);
     expectOptionalInt(stock, 'ownedQuantity', path, 0);
     expectOptionalInt(stock, 'quantityLimit', path, 0);
+    if (stock.poolId !== undefined && !validId(stock.poolId)) throw new Error(`${path}.poolId must be a non-empty string`);
     if (stock.priceBasis !== undefined && stock.priceBasis !== 'piece' && stock.priceBasis !== 'board-foot') {
       throw new Error(`${path}.priceBasis must be 'piece' or 'board-foot'`);
     }
@@ -159,6 +160,7 @@ function validateSheet(value: unknown): void {
     expectOptionalInt(stock, 'price', path, 0);
     expectOptionalInt(stock, 'ownedQuantity', path, 0);
     expectOptionalInt(stock, 'quantityLimit', path, 0);
+    if (stock.poolId !== undefined && !validId(stock.poolId)) throw new Error(`${path}.poolId must be a non-empty string`);
   });
 }
 
@@ -171,10 +173,21 @@ export function validateSheetProblem(problem: unknown): VerificationError[] {
 }
 
 export function validateProjectProblem(problem: unknown): VerificationError[] {
-  return runValidation(problem, [(value, path) => {
+  const errors = runValidation(problem, [(value, path) => {
     expectObject(value, path);
     expectArray(value.materials, `${path}.materials`);
     expectUniqueIds(value.materials, `${path}.materials`);
+    if (value.stockPools !== undefined) {
+      expectArray(value.stockPools, `${path}.stockPools`);
+      value.stockPools.forEach((pool, index) => {
+        const poolPath = `${path}.stockPools[${index}]`;
+        expectObject(pool, poolPath);
+        if (!validId(pool.id)) throw new Error(`${poolPath}.id must be a non-empty string`);
+        if (pool.kind !== 'board' && pool.kind !== 'sheet') throw new Error(`${poolPath}.kind must be 'board' or 'sheet'`);
+        expectOptionalInt(pool, 'ownedQuantity', poolPath, 0);
+        expectOptionalInt(pool, 'quantityLimit', poolPath, 0);
+      });
+    }
     value.materials.forEach((material, index) => {
       const materialPath = `${path}.materials[${index}]`;
       if (!isRecord(material)) return;
@@ -184,6 +197,51 @@ export function validateProjectProblem(problem: unknown): VerificationError[] {
       expectObject(material.problem, `${materialPath}.problem`);
     });
   }]);
+  if (errors.length > 0 || !isRecord(problem)) return errors;
+
+  const pools = problem.stockPools === undefined ? [] : problem.stockPools;
+  if (!Array.isArray(pools)) return errors;
+  if (!pools.every((pool) => isRecord(pool) && validId(pool.id) && (pool.kind === 'board' || pool.kind === 'sheet') &&
+    (pool.ownedQuantity === undefined || safeInteger(pool.ownedQuantity, 0)) &&
+    (pool.quantityLimit === undefined || safeInteger(pool.quantityLimit, 0)))) return errors;
+
+  const poolIndices = new Map<string, number>();
+  pools.forEach((pool, index) => {
+    if (!isRecord(pool) || !validId(pool.id)) return;
+    if (poolIndices.has(pool.id)) errors.push({ code: 'duplicate-pool', message: `Stock pool at index ${index} duplicates an earlier id` });
+    else poolIndices.set(pool.id, index);
+  });
+
+  if (!Array.isArray(problem.materials)) return errors;
+  problem.materials.forEach((material, materialIndex) => {
+    if (!isRecord(material) || (material.kind !== 'board' && material.kind !== 'sheet') || !isRecord(material.problem)) return;
+    const stock = material.problem.stock;
+    if (!Array.isArray(stock)) return;
+    const referenced = new Set<string>();
+    stock.forEach((item, stockIndex) => {
+      if (!isRecord(item)) return;
+      if (item.poolId === undefined) return;
+      const context = `Material ${materialIndex} stock ${stockIndex}`;
+      if (!validId(item.poolId)) return; // The standalone validator reports the malformed identifier.
+      const repeatedReference = referenced.has(item.poolId);
+      referenced.add(item.poolId);
+      const poolIndex = poolIndices.get(item.poolId);
+      if (poolIndex === undefined) {
+        errors.push({ code: 'unknown-pool', message: `${context} references an unknown stock pool` });
+        if (item.ownedQuantity !== undefined || item.quantityLimit !== undefined || repeatedReference) {
+          errors.push({ code: 'pool-stock-conflict', message: `${context} conflicts with shared stock pool rules` });
+        }
+        return;
+      }
+      const pool = pools[poolIndex];
+      if (!isRecord(pool)) return;
+      if (pool.kind !== material.kind) errors.push({ code: 'pool-kind-mismatch', message: `${context} uses a pool of another kind` });
+      if (item.ownedQuantity !== undefined || item.quantityLimit !== undefined || repeatedReference) {
+        errors.push({ code: 'pool-stock-conflict', message: `${context} conflicts with shared stock pool rules` });
+      }
+    });
+  });
+  return errors;
 }
 
 export function compareIds(a: string, b: string): number {

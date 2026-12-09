@@ -55,5 +55,12 @@ Codes and `partId` describe machine-readable identity; messages are for people. 
 | `area-totals-mismatch` | Sheet verifier | No | Reported used or waste area does not match placements |
 | `missing-width` | Sheet verifier | Yes | A part width is required for verification but is missing |
 | `missing-length` | Board and sheet verifiers | Yes | A part length is required for verification but is missing |
+| `duplicate-pool` | Project verifier | No | A stock pool id duplicates an earlier pool id |
+| `unknown-pool` | Project verifier | No | A stock references a pool that is not defined |
+| `pool-kind-mismatch` | Project verifier | No | A stock pool kind differs from its material kind |
+| `pool-stock-conflict` | Project verifier | No | A pooled stock also declares local counts or repeats a pool within one material |
+| `pool-owned-exceeded` | Project pool verifier | No | Combined plans use more owned stock than the pool provides |
+| `pool-limit-exceeded` | Project pool verifier | No | Combined plans purchase more stock than the pool limit |
+| `pool-total-mismatch` | Project pool verifier | No | Reported pool totals, breakdown, or ordering differ from the plans |
 
 `partId` is marked “Maybe” where its presence depends on the underlying verification error; otherwise “Yes” and “No” describe whether the code is associated with a part by design.

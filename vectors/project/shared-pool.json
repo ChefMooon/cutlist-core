@@ -1,0 +1,170 @@
+{
+  "description": "Allocates owned and purchased board stock across materials through a shared pool.",
+  "input": {
+    "stockPools": [
+      {
+        "id": "shared",
+        "kind": "board",
+        "ownedQuantity": 1,
+        "quantityLimit": 2
+      }
+    ],
+    "materials": [
+      {
+        "id": "pinned-a",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "pinned-part",
+              "length": 900,
+              "quantity": 1
+            }
+          ],
+          "stock": [
+            {
+              "id": "pinned-stock",
+              "length": 1000,
+              "price": 100,
+              "poolId": "shared"
+            }
+          ],
+          "kerf": 0,
+          "trim": 0
+        }
+      },
+      {
+        "id": "general-b",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "general-part",
+              "length": 900,
+              "quantity": 2
+            }
+          ],
+          "stock": [
+            {
+              "id": "general-stock",
+              "length": 1000,
+              "price": 100,
+              "poolId": "shared"
+            }
+          ],
+          "kerf": 0,
+          "trim": 0
+        }
+      }
+    ]
+  },
+  "expected": {
+    "materials": [
+      {
+        "id": "pinned-a",
+        "kind": "board",
+        "result": {
+          "plans": [
+            {
+              "stockId": "pinned-stock",
+              "stockCount": 1,
+              "ownedUsed": 1,
+              "cost": 0,
+              "usedLength": 900,
+              "wasteLength": 100,
+              "offcuts": [
+                100
+              ],
+              "cuts": [
+                {
+                  "partId": "pinned-part",
+                  "length": 900
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "totalCost": 0,
+          "verification": {
+            "valid": true,
+            "errors": []
+          }
+        }
+      },
+      {
+        "id": "general-b",
+        "kind": "board",
+        "result": {
+          "plans": [
+            {
+              "stockId": "general-stock",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 100,
+              "usedLength": 900,
+              "wasteLength": 100,
+              "offcuts": [
+                100
+              ],
+              "cuts": [
+                {
+                  "partId": "general-part",
+                  "length": 900
+                }
+              ]
+            },
+            {
+              "stockId": "general-stock",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 100,
+              "usedLength": 900,
+              "wasteLength": 100,
+              "offcuts": [
+                100
+              ],
+              "cuts": [
+                {
+                  "partId": "general-part",
+                  "length": 900
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "totalCost": 200,
+          "verification": {
+            "valid": true,
+            "errors": []
+          }
+        }
+      }
+    ],
+    "pools": [
+      {
+        "id": "shared",
+        "kind": "board",
+        "ownedUsed": 1,
+        "purchased": 2,
+        "materials": [
+          {
+            "materialId": "pinned-a",
+            "ownedUsed": 1,
+            "purchased": 0
+          },
+          {
+            "materialId": "general-b",
+            "ownedUsed": 0,
+            "purchased": 2
+          }
+        ]
+      }
+    ],
+    "totalCost": 200,
+    "warnings": [],
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

@@ -19,6 +19,7 @@ export type BoardStock = {
   priceBasis?: PriceBasis;
   ownedQuantity?: number;
   quantityLimit?: number;
+  poolId?: string;
 };
 
 export type BoardProblem = {
@@ -85,6 +86,13 @@ export const VERIFICATION_ERROR_CODES = [
   'area-totals-mismatch',
   'missing-width',
   'missing-length',
+  'duplicate-pool',
+  'unknown-pool',
+  'pool-kind-mismatch',
+  'pool-stock-conflict',
+  'pool-owned-exceeded',
+  'pool-limit-exceeded',
+  'pool-total-mismatch',
 ] as const;
 export type VerificationErrorCode = (typeof VERIFICATION_ERROR_CODES)[number];
 
@@ -119,6 +127,7 @@ export type SheetStock = {
   price?: number;
   ownedQuantity?: number;
   quantityLimit?: number;
+  poolId?: string;
 };
 
 export type SheetProblem = {
@@ -160,12 +169,16 @@ export type SheetResult = {
 export type ProjectBoardMaterial = { id: string; name?: string; kind: 'board'; problem: BoardProblem };
 export type ProjectSheetMaterial = { id: string; name?: string; kind: 'sheet'; problem: SheetProblem };
 export type ProjectMaterial = ProjectBoardMaterial | ProjectSheetMaterial;
-export type ProjectProblem = { materials: ProjectMaterial[] };
+export type ProjectStockPool = { id: string; kind: 'board' | 'sheet'; ownedQuantity?: number; quantityLimit?: number };
+export type ProjectProblem = { materials: ProjectMaterial[]; stockPools?: ProjectStockPool[] };
+export type ProjectPoolMaterialUse = { materialId: string; ownedUsed: number; purchased: number };
+export type ProjectPoolResult = { id: string; kind: 'board' | 'sheet'; ownedUsed: number; purchased: number; materials: ProjectPoolMaterialUse[] };
 export type ProjectBoardMaterialResult = { id: string; name?: string; kind: 'board'; result: BoardResult };
 export type ProjectSheetMaterialResult = { id: string; name?: string; kind: 'sheet'; result: SheetResult };
 export type ProjectMaterialResult = ProjectBoardMaterialResult | ProjectSheetMaterialResult;
 export type ProjectResult = {
   materials: ProjectMaterialResult[];
+  pools?: ProjectPoolResult[];
   totalCost: number;
   warnings: PlanWarning[];
   verification: VerificationResult;

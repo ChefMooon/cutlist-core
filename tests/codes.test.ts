@@ -39,7 +39,7 @@ describe('warning and verification code catalog', () => {
   });
 
   it('keeps verifier diagnostics neutral and free of trailing periods', () => {
-    const verifierSource = ['verify-board.ts', 'verify-sheet.ts']
+    const verifierSource = ['verify-board.ts', 'verify-sheet.ts', 'verify-pools.ts']
       .map((file) => readFileSync(resolve(sourceDirectory, file), 'utf8'))
       .join('\n');
     expect(verifierSource.toLowerCase()).not.toContain('manual price');

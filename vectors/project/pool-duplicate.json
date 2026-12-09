@@ -1,0 +1,35 @@
+{
+  "description": "Rejects duplicate shared stock pool identifiers.",
+  "input": {
+    "stockPools": [
+      {
+        "id": "pool-a",
+        "kind": "board"
+      },
+      {
+        "id": "pool-a",
+        "kind": "board"
+      }
+    ],
+    "materials": []
+  },
+  "expected": {
+    "materials": [],
+    "totalCost": 0,
+    "warnings": [
+      {
+        "code": "invalid-input",
+        "message": "Stock pool at index 1 duplicates an earlier id"
+      }
+    ],
+    "verification": {
+      "valid": false,
+      "errors": [
+        {
+          "code": "duplicate-pool",
+          "message": "Stock pool at index 1 duplicates an earlier id"
+        }
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@ export { verifyBoardPlan } from './verify-board.js';
 export { optimizeSheets } from './sheet.js';
 export { verifySheetPlan } from './verify-sheet.js';
 export { optimizeProject } from './project.js';
+export { verifyProjectPools } from './verify-pools.js';
 export { cutRows, formatCutCsv, formatResultJson } from './output.js';
 export {
   UM_PER_INCH,
@@ -35,6 +36,9 @@ export type {
   ProjectSheetMaterial,
   ProjectMaterial,
   ProjectProblem,
+  ProjectStockPool,
+  ProjectPoolResult,
+  ProjectPoolMaterialUse,
   ProjectBoardMaterialResult,
   ProjectSheetMaterialResult,
   ProjectMaterialResult,

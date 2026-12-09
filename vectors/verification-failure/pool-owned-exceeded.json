@@ -1,0 +1,106 @@
+{
+  "description": "Rejects shared owned stock usage beyond the pool quantity.",
+  "kind": "verify-project-pools",
+  "input": {
+    "problem": {
+      "stockPools": [
+        {
+          "id": "pool-a",
+          "kind": "board",
+          "ownedQuantity": 1,
+          "quantityLimit": 2
+        }
+      ],
+      "materials": [
+        {
+          "id": "material-a",
+          "kind": "board",
+          "problem": {
+            "parts": [
+              {
+                "id": "part-a",
+                "length": 90,
+                "quantity": 1
+              }
+            ],
+            "stock": [
+              {
+                "id": "stock-a",
+                "length": 100,
+                "price": 10,
+                "poolId": "pool-a"
+              }
+            ],
+            "kerf": 0,
+            "trim": 0
+          }
+        }
+      ]
+    },
+    "result": {
+      "materials": [
+        {
+          "id": "material-a",
+          "kind": "board",
+          "result": {
+            "plans": [
+              {
+                "stockId": "stock-a",
+                "stockCount": 2,
+                "ownedUsed": 2,
+                "cost": 0,
+                "usedLength": 90,
+                "wasteLength": 10,
+                "offcuts": [
+                  10
+                ],
+                "cuts": [
+                  {
+                    "partId": "part-a",
+                    "length": 90
+                  }
+                ]
+              }
+            ],
+            "warnings": [],
+            "totalCost": 0,
+            "verification": {
+              "valid": true,
+              "errors": []
+            }
+          }
+        }
+      ],
+      "pools": [
+        {
+          "id": "pool-a",
+          "kind": "board",
+          "ownedUsed": 2,
+          "purchased": 0,
+          "materials": [
+            {
+              "materialId": "material-a",
+              "ownedUsed": 2,
+              "purchased": 0
+            }
+          ]
+        }
+      ],
+      "totalCost": 0,
+      "warnings": [],
+      "verification": {
+        "valid": true,
+        "errors": []
+      }
+    }
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      {
+        "code": "pool-owned-exceeded",
+        "message": "Stock pool pool-a uses more owned stock than available"
+      }
+    ]
+  }
+}

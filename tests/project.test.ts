@@ -196,6 +196,7 @@ describe('optimizeProject', () => {
       'umFromInches',
       'umFromMillimeters',
       'verifyBoardPlan',
+      'verifyProjectPools',
       'verifySheetPlan',
     ]);
   });

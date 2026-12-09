@@ -1,0 +1,107 @@
+{
+  "description": "Reports an unfulfilled part when shared stock purchase capacity is exhausted.",
+  "input": {
+    "stockPools": [
+      {
+        "id": "pool-a",
+        "kind": "board",
+        "quantityLimit": 0
+      }
+    ],
+    "materials": [
+      {
+        "id": "material-a",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "part-a",
+              "length": 90,
+              "quantity": 1
+            }
+          ],
+          "stock": [
+            {
+              "id": "stock-a",
+              "length": 100,
+              "price": 10,
+              "poolId": "pool-a"
+            }
+          ],
+          "kerf": 0,
+          "trim": 0
+        }
+      }
+    ]
+  },
+  "expected": {
+    "materials": [
+      {
+        "id": "material-a",
+        "kind": "board",
+        "result": {
+          "plans": [],
+          "warnings": [
+            {
+              "code": "capacity",
+              "message": "Available owned and limited stock quantities are insufficient"
+            },
+            {
+              "code": "invalid-plan",
+              "message": "Part quantity mismatch: part-a",
+              "partId": "part-a"
+            }
+          ],
+          "totalCost": 0,
+          "verification": {
+            "valid": false,
+            "errors": [
+              {
+                "code": "part-quantity-mismatch",
+                "message": "Part quantity mismatch: part-a",
+                "partId": "part-a"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "pools": [
+      {
+        "id": "pool-a",
+        "kind": "board",
+        "ownedUsed": 0,
+        "purchased": 0,
+        "materials": [
+          {
+            "materialId": "material-a",
+            "ownedUsed": 0,
+            "purchased": 0
+          }
+        ]
+      }
+    ],
+    "totalCost": 0,
+    "warnings": [
+      {
+        "code": "capacity",
+        "message": "Available owned and limited stock quantities are insufficient"
+      },
+      {
+        "code": "invalid-plan",
+        "message": "Part quantity mismatch: part-a",
+        "partId": "part-a"
+      }
+    ],
+    "verification": {
+      "valid": false,
+      "errors": [
+        {
+          "code": "part-quantity-mismatch",
+          "message": "Part quantity mismatch: part-a",
+          "partId": "part-a"
+        }
+      ]
+    }
+  }
+}

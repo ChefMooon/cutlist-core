@@ -96,6 +96,8 @@ const labeled = rows.map(row => ({ ...row, workshop: 'Main' }));
 - **Golden vectors:** shared JSON test vectors (input with expected output) define correct behavior, so a port or wrapper can be checked against the same files.
 - **Bounded, non-throwing validation:** optimizers and verifiers validate inputs and return `invalid-input` errors instead of throwing, with a per-part `quantity` cap of `10,000`.
 - **Stable diagnostics:** optimizers and verifiers emit documented warning and verification error codes ([codes](docs/CODES.md)); callers should branch on `code` rather than message text. Parts missing a usable width or length receive per-part `missing-width` / `missing-length` diagnostics while remaining parts are optimized, and verification reports `valid: false`.
+- **Explicit shared stock:** projects may define optional `stockPools` and opt material stock into a pool with `poolId`; matching stock ids alone do not share inventory. Pooled stock entries must not declare their own `ownedQuantity` or `quantityLimit`, and a material may reference each pool at most once. `poolId` is a project-only field: standalone board and sheet optimizers validate it as a non-empty string, then ignore it when planning.
+- **Order-based pool allocation:** pooled owned stock and purchase limits are consumed in project material array order. `ProjectResult.pools` reports usage, and `verifyProjectPools` independently checks that report and the aggregate pool limits; its diagnostics are listed in [codes](docs/CODES.md).
 
 ## Development
 

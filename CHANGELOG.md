@@ -13,6 +13,12 @@ Format based on Keep a Changelog.
 ### Added
 
 - [Warning and verification code reference](docs/CODES.md), including message wording rules and automated checks that keep source emissions, TypeScript catalogs, and documentation in sync.
+- Optional project-level `stockPools` for explicit shared board or sheet stock, `poolId` references on material stock, and pool usage summaries in `ProjectResult.pools`.
+- Independent `verifyProjectPools` verification and seven pool diagnostics: `duplicate-pool`, `unknown-pool`, `pool-kind-mismatch`, `pool-stock-conflict`, `pool-owned-exceeded`, `pool-limit-exceeded`, and `pool-total-mismatch`.
+
+### Changed
+
+- Pooled stock availability is allocated in material array order; each material uses the remaining owned quantity and purchase limit left by earlier materials.
 
 ### Fixed
 
