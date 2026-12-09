@@ -174,11 +174,6 @@
         "partId": "panel-a"
       },
       {
-        "code": "grain-lock-violated",
-        "message": "Grain-locked part is rotated",
-        "partId": "panel-a"
-      },
-      {
         "code": "placement-tree-mismatch",
         "message": "Placement does not match cut tree",
         "partId": "panel-b"

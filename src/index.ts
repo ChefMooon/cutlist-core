@@ -3,7 +3,7 @@ export { verifyBoardPlan } from './verify-board.js';
 export { optimizeSheets } from './sheet.js';
 export { verifySheetPlan } from './verify-sheet.js';
 export { optimizeProject } from './project.js';
-export { formatCutCsv, formatResultJson } from './output.js';
+export { cutRows, formatCutCsv, formatResultJson } from './output.js';
 export {
   UM_PER_INCH,
   umFromInches,
@@ -47,3 +47,5 @@ export type {
   CsvInput,
   JsonFormatOptions,
 } from './types.js';
+
+export type { CutRow } from './output.js';

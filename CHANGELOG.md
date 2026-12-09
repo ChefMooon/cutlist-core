@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Detect cuts for zero-quantity board parts and avoid duplicate grain-lock errors for matching sheet placements.
+
 ### Added
 
 - Project documents: vision, strategy, architecture plan, contributing and security policy.
@@ -14,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Multi-material project optimizer (`optimizeProject`) aggregating board and sheet results, warnings, total cost, and verification.
 - Independent plan verifiers (`verifyBoardPlan`, `verifySheetPlan`) with embedded `verification` results on every optimizer response.
 - Runtime input validation enforcing integer ranges, unique IDs, and a `10,000` per-part quantity cap without throwing.
+- Plain-data `cutRows` export for custom cut-list output.
 - Output formatters (`formatCutCsv`, `formatResultJson`) for board, sheet, and project plans/results.
 - Unit conversion and pricing helpers (`UM_PER_INCH`, `umFromInches`, `umFromMillimeters`, `inchesFromUm`, `millimetersFromUm`, `boardFootPrice`).
 - Golden test vectors (`vectors/`) covering board, sheet, project, and verification-failure cases, plus Vitest test suite and tsup ESM + `.d.ts` build tooling.

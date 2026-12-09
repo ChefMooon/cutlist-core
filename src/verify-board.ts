@@ -20,7 +20,7 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
 
   const errors: VerificationError[] = [];
   const parts = new Map(problem.parts.map(part => [part.id, part]));
-  const expected = new Map(problem.parts.filter(part => part.quantity > 0).map(part => [part.id, part.quantity]));
+  const expected = new Map(problem.parts.map(part => [part.id, part.quantity]));
   const stocks = new Map(problem.stock.map(stock => [stock.id, stock]));
   const seen = new Map<string, number>();
   const usage = new Map<string, { owned: number; purchased: number }>();

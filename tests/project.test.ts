@@ -142,6 +142,7 @@ describe('optimizeProject', () => {
     expect(Object.keys(cutlistCore).sort()).toEqual([
       'UM_PER_INCH',
       'boardFootPrice',
+      'cutRows',
       'formatCutCsv',
       'formatResultJson',
       'inchesFromUm',

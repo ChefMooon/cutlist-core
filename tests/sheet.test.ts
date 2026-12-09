@@ -108,3 +108,10 @@ describe('sheet optimizer', () => {
     const result=optimizeSheets(problem);expect(JSON.parse(JSON.stringify(result))).toStrictEqual(result);
   });
 });
+
+it('reports a matched rotated grain-locked part once', () => {
+  const input: SheetProblem = { parts: [{ id: 'a', length: 10, width: 10, quantity: 1, grainLocked: true }], stock: [{ id: 's', length: 10, width: 10, price: 1 }], kerf: 0, trim: 0 };
+  const plan = optimizeSheets(input).plans[0]!;
+  const changed = { ...plan, placements: plan.placements.map(p => ({ ...p, rotated: true })), cutTree: { type: 'part' as const, partId: 'a', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: true } };
+  expect(verifySheetPlan(input, [changed]).errors.filter(e => e.code === 'grain-lock-violated')).toHaveLength(1);
+});

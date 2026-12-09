@@ -81,6 +81,14 @@ const projectResult = optimizeProject(projectProblem);
 const csv = formatCutCsv({ kind: 'project', problem: projectProblem, result: projectResult });
 ```
 
+`cutRows` returns the same cut data as plain objects, so an app can add its own columns:
+
+```ts
+import { cutRows } from '@chefmooon/cutlist-core';
+const rows = cutRows({ kind: 'project', problem: projectProblem, result: projectResult });
+const labeled = rows.map(row => ({ ...row, workshop: 'Main' }));
+```
+
 ## Design rules
 
 - **Plain JSON:** public inputs and results are JSON-serializable, with no classes, functions or Map values.

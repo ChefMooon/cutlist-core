@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCutCsv, formatResultJson, optimizeBoards, optimizeProject } from '../src/index.js';
+import { cutRows, formatCutCsv, formatResultJson, optimizeBoards, optimizeProject } from '../src/index.js';
 import type { BoardProblem, ProjectProblem, SheetPlan, SheetProblem } from '../src/index.js';
 
 const EXPECTED_HEADER =
@@ -27,7 +27,11 @@ describe('formatCutCsv', () => {
       offcuts: [],
     };
 
-    const csv = formatCutCsv({ kind: 'sheet', problem, plans: [plan], materialName: 'Sheet' });
+    const input = { kind: 'sheet' as const, problem, plans: [plan], materialName: 'Sheet' };
+    const rows = cutRows(input);
+    expect(JSON.parse(JSON.stringify(rows))).toStrictEqual(rows);
+    expect(rows[0]).toStrictEqual({ material: 'Sheet', stock: 'Stock', stockCount: 1, owned: 0, buyCost: 0, part: 'Panel, \"wide\"', length: 600000, width: 300000, x: 0, y: 0, rotated: false });
+    const csv = formatCutCsv(input);
     const lines = csv.split('\r\n');
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe(EXPECTED_HEADER);
@@ -42,6 +46,9 @@ describe('formatCutCsv', () => {
       trim: 0,
     };
     const result = optimizeBoards(problem);
+    const rows = cutRows({ kind: 'board', problem, plans: result.plans, materialName: 'Pine' });
+    expect(JSON.parse(JSON.stringify(rows))).toStrictEqual(rows);
+    expect(rows[0]).toStrictEqual({ material: 'Pine', stock: '8ft Pine', stockCount: 1, owned: 1, buyCost: 0, part: 'Rail', length: 48, width: '', x: '', y: '', rotated: '' });
     const csv = formatCutCsv({ kind: 'board', problem, plans: result.plans, materialName: 'Pine' });
     const lines = csv.split('\r\n');
     expect(lines).toHaveLength(3);
@@ -82,6 +89,9 @@ describe('formatCutCsv', () => {
     };
 
     const result = optimizeProject(problem);
+    const rows = cutRows({ kind: 'project', problem, result });
+    expect(JSON.parse(JSON.stringify(rows))).toStrictEqual(rows);
+    expect(rows.map(row => row.material)).toStrictEqual(['Maple', 'Birch Ply']);
     const csv = formatCutCsv({ kind: 'project', problem, result });
     const lines = csv.split('\r\n');
     expect(lines).toHaveLength(3);

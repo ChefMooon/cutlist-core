@@ -26,6 +26,11 @@ const CSV_HEADER = [
 
 type CsvCell = string | number;
 
+export interface CutRow {
+  material: string; stock: string; stockCount: number; owned: number; buyCost: number;
+  part: string; length: number | ''; width: number | ''; x: number | ''; y: number | ''; rotated: boolean | '';
+}
+
 function escapeCsvCell(value: CsvCell): string {
   return `"${String(value).replaceAll('"', '""')}"`;
 }
@@ -91,8 +96,8 @@ function appendSheetRows(
   }
 }
 
-export function formatCutCsv(input: CsvInput): string {
-  const rows: CsvCell[][] = [[...CSV_HEADER]];
+export function cutRows(input: CsvInput): CutRow[] {
+  const rows: CsvCell[][] = [];
 
   if (input.kind === 'board') {
     appendBoardRows(rows, input.problem, input.plans, input.materialName ?? '');
@@ -117,7 +122,17 @@ export function formatCutCsv(input: CsvInput): string {
     }
   }
 
-  return rows.map(row => row.map(escapeCsvCell).join(',')).join('\r\n');
+  return rows.map(([material, stock, stockCount, owned, buyCost, part, length, width, x, y, rotated]) => ({
+    material: material as string, stock: stock as string, stockCount: stockCount as number,
+    owned: owned as number, buyCost: buyCost as number, part: part as string,
+    length: length as number | '', width: width as number | '', x: x as number | '', y: y as number | '',
+    rotated: rotated === '' ? '' : rotated === 'yes',
+  }));
+}
+
+export function formatCutCsv(input: CsvInput): string {
+  const rows = cutRows(input).map(row => [row.material, row.stock, row.stockCount, row.owned, row.buyCost, row.part, row.length, row.width, row.x, row.y, row.rotated === '' ? '' : row.rotated ? 'yes' : 'no']);
+  return [[...CSV_HEADER], ...rows].map(row => row.map(escapeCsvCell).join(',')).join('\r\n');
 }
 
 export function formatResultJson(

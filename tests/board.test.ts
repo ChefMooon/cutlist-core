@@ -161,3 +161,9 @@ describe('board optimizer contracts', () => {
     expect(noStock.verification.valid).toBe(false);
   });
 });
+
+it('rejects a cut for a zero-quantity part', () => {
+  const input = { ...problem, parts: [{ ...problem.parts[0]!, quantity: 1 }] };
+  const plans = optimizeBoards(input).plans;
+  expect(verifyBoardPlan({ ...input, parts: [{ ...input.parts[0]!, quantity: 0 }] }, plans).errors.map(e => e.code)).toContain('part-quantity-mismatch');
+});

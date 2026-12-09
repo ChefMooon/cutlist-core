@@ -65,7 +65,7 @@ export function verifySheetPlan(problem: SheetProblem, plans: SheetPlan[]): Veri
       seen.set(part.id, (seen.get(part.id) ?? 0) + 1);
       const p = leaf.rect; const expectedWidth = leaf.rotated ? part.length : part.width; const expectedHeight = leaf.rotated ? part.width : part.length;
       if (p.width !== expectedWidth || p.height !== expectedHeight || p.x < bounds.x || p.y < bounds.y || p.x + p.width > bounds.x + bounds.width || p.y + p.height > bounds.y + bounds.height) errors.push({ code: 'invalid-placement-bounds', message: 'Placement dimensions or bounds are invalid', partId: part.id });
-      if (leaf.rotated && part.grainLocked) errors.push({ code: 'grain-lock-violated', message: 'Grain-locked part is rotated', partId: part.id });
+      if (index < 0 && leaf.rotated && part.grainLocked) errors.push({ code: 'grain-lock-violated', message: 'Grain-locked part is rotated', partId: part.id });
     }
     if (leaves.filter(l => l.type === 'part').length !== plan.placements.length || unmatched.length) errors.push({ code: 'placement-count-mismatch', message: 'Placement count does not match cut tree' });
     for (let i = 0; i < plan.placements.length; i++) for (let j = i + 1; j < plan.placements.length; j++) {

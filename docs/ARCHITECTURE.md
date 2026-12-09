@@ -19,7 +19,7 @@ A single pure TypeScript package, `@chefmooon/cutlist-core`, with no runtime dep
 | Board verifier | `src/verify-board.ts` | Independently verifying board plans (`verifyBoardPlan`: quantities, lengths, cross-section fit, offcuts, inventory, and costs) | Import from `src/board.ts` or share optimizer code paths |
 | Sheet verifier | `src/verify-sheet.ts` | Independently verifying sheet plans (`verifySheetPlan`: quantities, bounds, grain lock, guillotine cut tree, overlaps, areas, inventory, and costs) | Import from `src/sheet.ts` or share optimizer code paths |
 | Multi-material wrapper | `src/project.ts` | Orchestrating mixed board and sheet materials (`optimizeProject`) and aggregating total cost, warnings, and verification | Bypass per-material verification or invent cross-material stock sharing |
-| CSV/JSON output | `src/output.ts` | Serializing board, sheet, and project plans/results (`formatCutCsv`, `formatResultJson`) | Write files or touch storage |
+| CSV/JSON output | `src/output.ts` | Serializing board, sheet, and project plans/results (`cutRows`, `formatCutCsv`, `formatResultJson`) | Write files or touch storage |
 | Golden vectors | `vectors/` | Shared JSON inputs and expected outputs covering board, sheet, project, and verification-failure cases | Depend on a particular implementation language |
 
 ## 3. Key flow
