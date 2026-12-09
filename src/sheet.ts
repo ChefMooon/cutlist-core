@@ -68,11 +68,21 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
   const validation = validateSheetProblem(problem);
   if (validation.length) return { plans: [], warnings: validation.map(e=>({code:'invalid-input',message:e.message,...(e.partId?{partId:e.partId}:{})})), totalCost:0, verification:{valid:false,errors:validation} };
   const plans: SheetPlan[]=[];const warnings:SheetResult['warnings']=[];
-  const items=problem.parts.flatMap(part=>Array.from({length:part.quantity},(_,index)=>({part,index}))).sort((a,b)=>Math.max(b.part.length,b.part.width)-Math.max(a.part.length,a.part.width)||compareIds(a.part.id,b.part.id)||a.index-b.index);
-  if(!items.length){const verification=verifySheetPlan(problem,plans);return{plans,warnings,totalCost:0,verification};}
+  const consideredParts = problem.parts.filter(part => part.quantity > 0);
+  const usableParts = consideredParts.filter(part => part.length >= 1 && part.width >= 1);
+  for (const part of consideredParts) {
+    if (part.length === undefined || part.length <= 0) warnings.push({ code: 'missing-length', message: `${part.name ?? part.id} is missing a usable length`, partId: part.id });
+    if (part.width === undefined || part.width <= 0) warnings.push({ code: 'missing-width', message: `${part.name ?? part.id} is missing a usable width`, partId: part.id });
+  }
+  const items=usableParts.flatMap(part=>Array.from({length:part.quantity},(_,index)=>({part,index}))).sort((a,b)=>Math.max(b.part.length,b.part.width)-Math.max(a.part.length,a.part.width)||compareIds(a.part.id,b.part.id)||a.index-b.index);
+  if(!items.length){
+    const verification=verifySheetPlan(problem,plans);
+    verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));
+    return{plans,warnings,totalCost:0,verification};
+  }
   const stocks=[...problem.stock].sort((a,b)=>a.length*a.width-b.length*b.width||compareIds(a.id,b.id));
   if(!stocks.length)warnings.push({code:'no-stock',message:'No sheet stock options are available'});
-  for(const part of problem.parts)if(!stocks.some(s=>[ [part.width,part.length],...(part.grainLocked?[]:[[part.length,part.width]]) ].some(([w,h])=>w<=s.width-2*problem.trim&&h<=s.length-2*problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
+  for(const part of usableParts)if(!stocks.some(s=>[ [part.width,part.length],...(part.grainLocked?[]:[[part.length,part.width]]) ].some(([w,h])=>w<=s.width-2*problem.trim&&h<=s.length-2*problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
   let remaining=[...items];const used=new Map<string,{owned:number;bought:number}>();const min=problem.minOffcut??{shortSide:0,longSide:0};
   while(remaining.length){const candidates=stocks.flatMap(stock=>(problem.layout==='simplestCuts'?['strips'] as const:['guillotine','strips'] as const).map(layout=>{const packed=layout==='strips'?packStrips(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide):pack(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide);if(!packed)return undefined;const u=used.get(stock.id)??{owned:0,bought:0};const price=priceOf(stock);const marginalCost=u.owned<(stock.ownedQuantity??0)?0:price??Number.POSITIVE_INFINITY;return{stock,packed,layout,count:packed.placements.length,price,marginalCost};})).filter((x):x is NonNullable<typeof x>=>!!x&&(x.price!==undefined||(used.get(x.stock.id)?.owned??0)<(x.stock.ownedQuantity??0)));
     candidates.sort((a,b)=>a.marginalCost/a.count-b.marginalCost/b.count||cutCount(a.packed.tree)-cutCount(b.packed.tree)||(a.layout===b.layout?0:a.layout==='strips'?-1:1)||a.stock.length*a.stock.width-b.stock.length*b.stock.width);
@@ -83,5 +93,5 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
     remaining=remaining.filter(i=>{const count=placedCounts.get(i.part.id)??0;if(!count)return true;placedCounts.set(i.part.id,count-1);return false;});
     const usedArea=selected.packed.placements.reduce((s,p)=>s+area(p.rect),0);plans.push({stockId:selected.stock.id,stockCount:1,ownedUsed,cost:(selected.price??0)*(1-ownedUsed),usedArea,wasteArea:selected.stock.width*selected.stock.length-usedArea,layout:selected.layout,placements:selected.packed.placements,cutTree:selected.packed.tree,offcuts:selected.packed.offcuts});
   }
-  const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
+  const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
 }

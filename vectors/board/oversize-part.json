@@ -33,7 +33,7 @@
     "warnings": [
       {
         "code": "oversize",
-        "message": "Oversize Beam does not fit available stock length or cross-section.",
+        "message": "Oversize Beam does not fit available stock length or cross-section",
         "partId": "long-beam"
       },
       {

@@ -120,27 +120,39 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
   if (inputErrors.length) {
     return emptyResult(inputErrors.map(item => ({ code: 'invalid-input', message: item.message, ...(item.partId ? { partId: item.partId } : {}) })), { valid: false, errors: inputErrors });
   }
-  const pieces: Piece[] = problem.parts.filter(part => part.quantity > 0).flatMap(part =>
+  const requiredParts = problem.parts.filter(part => part.quantity > 0);
+  const missingLengthParts = requiredParts.filter(part => part.length === undefined || part.length <= 0);
+  const usableParts = requiredParts.filter(part => part.length >= 1);
+  const warnings: PlanWarning[] = missingLengthParts.map(part => ({
+    code: 'missing-length', message: `${part.name ?? part.id} is missing a usable length`, partId: part.id,
+  }));
+  const pieces: Piece[] = usableParts.flatMap(part =>
     Array.from({ length: part.quantity }, () => ({ id: part.id, length: part.length, ...(part.crossSection ? { crossSection: part.crossSection } : {}) })),
   );
-  if (!pieces.length) return { plans: [], warnings: [], totalCost: 0, verification: verifyBoardPlan(problem, []) };
+  if (!pieces.length) {
+    const verification = verifyBoardPlan(problem, []);
+    if (!missingLengthParts.length) return { plans: [], warnings: [], totalCost: 0, verification };
+    for (const item of verification.errors) {
+      if (item.code !== 'cross-section-unverified' && item.code !== 'missing-length') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });
+    }
+    return { plans: [], warnings, totalCost: 0, verification };
+  }
 
-  const warnings: PlanWarning[] = [];
   const stocks = [...problem.stock].sort((a, b) => compareIds(a.id, b.id));
   let selected: BoardPlan[] | undefined;
   if (!stocks.length) {
-    warnings.push({ code: 'no-stock', message: 'No stock options are available.' });
+    warnings.push({ code: 'no-stock', message: 'No stock options are available' });
   } else {
-    const oversized = problem.parts.filter(part => part.quantity > 0 && !stocks.some(stock =>
+    const oversized = usableParts.filter(part => !stocks.some(stock =>
       part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
-    for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section.`, partId: part.id });
+    for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section`, partId: part.id });
     if (!oversized.length) {
       selected = selectStockMix(pieces, stocks, problem);
       if (!selected) {
         if (stocks.some(stock => priceOf(stock, problem) === undefined && (stock.quantityLimit === undefined || stock.quantityLimit > 0))) {
-          warnings.push({ code: 'missing-price', message: 'Some stock has no positive price. Enter a price or provide enough owned quantity.' });
+          warnings.push({ code: 'missing-price', message: 'Stock requires a positive price or remaining owned quantity' });
         }
-        warnings.push({ code: 'capacity', message: 'Available owned and limited stock quantities are insufficient.' });
+        warnings.push({ code: 'capacity', message: 'Available owned and limited stock quantities are insufficient' });
       } else {
         const stockById = new Map(stocks.map(stock => [stock.id, stock]));
         const unverifiedPartIds = new Set(selected.filter(plan => {
@@ -148,7 +160,7 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
           return stock.width === undefined || stock.thickness === undefined;
         }).flatMap(plan => plan.cuts.map(cut => cut.partId)));
         for (const part of problem.parts.filter(part => unverifiedPartIds.has(part.id) && part.crossSection)) {
-          warnings.push({ code: 'unverified-fit', message: `${part.name ?? part.id} length fits, but stock cross-section is unverified.`, partId: part.id });
+          warnings.push({ code: 'unverified-fit', message: `${part.name ?? part.id} length fits, but stock cross-section is unverified`, partId: part.id });
         }
       }
     }
@@ -156,7 +168,7 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
   const plans = selected ?? [];
   const verification = verifyBoardPlan(problem, plans);
   for (const item of verification.errors) {
-    if (item.code !== 'cross-section-unverified') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });
+    if (item.code !== 'cross-section-unverified' && item.code !== 'missing-length') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });
   }
   return { plans, warnings, totalCost: plans.reduce((sum, plan) => sum + plan.cost, 0), verification };
 }

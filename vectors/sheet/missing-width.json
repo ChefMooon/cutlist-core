@@ -1,0 +1,37 @@
+{
+  "description": "Skips a part with no usable width and verifies the remaining part.",
+  "input": {
+    "parts": [
+      { "id": "valid", "length": 10, "width": 10, "quantity": 1 },
+      { "id": "missing", "length": 10, "width": 0, "quantity": 1 }
+    ],
+    "stock": [{ "id": "stock", "length": 20, "width": 20, "price": 100 }],
+    "kerf": 0,
+    "trim": 0
+  },
+  "expected": {
+    "plans": [{
+      "stockId": "stock",
+      "stockCount": 1,
+      "ownedUsed": 0,
+      "cost": 100,
+      "usedArea": 100,
+      "wasteArea": 300,
+      "layout": "strips",
+      "placements": [{ "partId": "valid", "rect": { "x": 0, "y": 0, "width": 10, "height": 10 }, "rotated": false }],
+      "cutTree": {
+        "type": "cut", "axis": "x", "at": 10, "kerf": 0,
+        "before": {
+          "type": "cut", "axis": "y", "at": 10, "kerf": 0,
+          "before": { "type": "part", "partId": "valid", "rect": { "x": 0, "y": 0, "width": 10, "height": 10 }, "rotated": false },
+          "after": { "type": "offcut", "rect": { "x": 0, "y": 10, "width": 10, "height": 10 } }
+        },
+        "after": { "type": "offcut", "rect": { "x": 10, "y": 0, "width": 10, "height": 20 } }
+      },
+      "offcuts": [{ "x": 0, "y": 10, "width": 10, "height": 10 }, { "x": 10, "y": 0, "width": 10, "height": 20 }]
+    }],
+    "warnings": [{ "code": "missing-width", "message": "missing is missing a usable width", "partId": "missing" }],
+    "totalCost": 100,
+    "verification": { "valid": false, "errors": [{ "code": "missing-width", "message": "Part is missing a usable width: missing", "partId": "missing" }] }
+  }
+}

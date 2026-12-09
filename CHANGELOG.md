@@ -1,9 +1,18 @@
 # Changelog
 
 All notable changes to this project are documented here.
-Format based on [Keep a Changelog](https://keepachangelog.com/).
+Format based on Keep a Changelog.
 
 ## [Unreleased]
+
+### Changed
+
+- Parts missing a usable width or length are skipped with per-part `missing-width` / `missing-length` diagnostics while remaining parts are optimized; the embedded verification remains failed when requested parts were skipped.
+- Board verification reports `cut-length-mismatch` separately from `unexpected-part`, and warning and verifier wording uses consistent library-neutral diagnostics.
+
+### Added
+
+- [Warning and verification code reference](docs/CODES.md), including message wording rules and automated checks that keep source emissions, TypeScript catalogs, and documentation in sync.
 
 ### Fixed
 

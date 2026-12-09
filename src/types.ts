@@ -43,41 +43,50 @@ export type BoardPlan = {
   cuts: BoardCut[];
 };
 
-export type PlanWarningCode =
-  | 'invalid-input'
-  | 'no-stock'
-  | 'oversize'
-  | 'missing-price'
-  | 'capacity'
-  | 'unverified-fit'
-  | 'invalid-plan';
+export const PLAN_WARNING_CODES = [
+  'invalid-input',
+  'no-stock',
+  'oversize',
+  'missing-price',
+  'capacity',
+  'unverified-fit',
+  'missing-width',
+  'missing-length',
+  'invalid-plan',
+] as const;
+export type PlanWarningCode = (typeof PLAN_WARNING_CODES)[number];
 
 export type PlanWarning = { code: PlanWarningCode; message: string; partId?: string };
 
-export type VerificationErrorCode =
-  | 'invalid-input'
-  | 'unknown-stock'
-  | 'invalid-stock-count'
-  | 'unexpected-part'
-  | 'cross-section-undersize'
-  | 'cross-section-unverified'
-  | 'stock-length-exceeded'
-  | 'length-totals-mismatch'
-  | 'offcut-mismatch'
-  | 'owned-count-invalid'
-  | 'missing-price'
-  | 'cost-mismatch'
-  | 'part-quantity-mismatch'
-  | 'owned-stock-exceeded'
-  | 'stock-limit-exceeded'
-  | 'cut-tree-region-mismatch'
-  | 'invalid-guillotine-cut'
-  | 'invalid-placement-bounds'
-  | 'grain-lock-violated'
-  | 'placement-tree-mismatch'
-  | 'placement-count-mismatch'
-  | 'placements-overlap'
-  | 'area-totals-mismatch';
+export const VERIFICATION_ERROR_CODES = [
+  'invalid-input',
+  'unknown-stock',
+  'invalid-stock-count',
+  'unexpected-part',
+  'cut-length-mismatch',
+  'cross-section-undersize',
+  'cross-section-unverified',
+  'stock-length-exceeded',
+  'length-totals-mismatch',
+  'offcut-mismatch',
+  'owned-count-invalid',
+  'missing-price',
+  'cost-mismatch',
+  'part-quantity-mismatch',
+  'owned-stock-exceeded',
+  'stock-limit-exceeded',
+  'cut-tree-region-mismatch',
+  'invalid-guillotine-cut',
+  'invalid-placement-bounds',
+  'grain-lock-violated',
+  'placement-tree-mismatch',
+  'placement-count-mismatch',
+  'placements-overlap',
+  'area-totals-mismatch',
+  'missing-width',
+  'missing-length',
+] as const;
+export type VerificationErrorCode = (typeof VERIFICATION_ERROR_CODES)[number];
 
 export type VerificationError = { code: VerificationErrorCode; message: string; partId?: string };
 export type VerificationResult = { valid: boolean; errors: VerificationError[] };

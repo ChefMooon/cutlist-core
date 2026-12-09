@@ -1,0 +1,38 @@
+{
+  "description": "Skips a board part with no usable length while planning remaining parts and failing verification.",
+  "input": {
+    "parts": [
+      { "id": "usable", "name": "Usable", "length": 100, "quantity": 1 },
+      { "id": "missing", "name": "Missing", "length": 0, "quantity": 1 }
+    ],
+    "stock": [
+      { "id": "stock", "name": "Stock", "length": 500, "price": 10 }
+    ],
+    "kerf": 0,
+    "trim": 0
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "stock",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 10,
+        "usedLength": 100,
+        "wasteLength": 400,
+        "offcuts": [400],
+        "cuts": [{ "partId": "usable", "length": 100 }]
+      }
+    ],
+    "warnings": [
+      { "code": "missing-length", "message": "Missing is missing a usable length", "partId": "missing" }
+    ],
+    "totalCost": 10,
+    "verification": {
+      "valid": false,
+      "errors": [
+        { "code": "missing-length", "message": "Part is missing a usable length: Missing", "partId": "missing" }
+      ]
+    }
+  }
+}

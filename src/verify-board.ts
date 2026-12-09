@@ -21,6 +21,8 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
   const errors: VerificationError[] = [];
   const parts = new Map(problem.parts.map(part => [part.id, part]));
   const expected = new Map(problem.parts.map(part => [part.id, part.quantity]));
+  const missingLengthPartIds = new Set(problem.parts.filter(part => part.length === undefined || part.length <= 0).map(part => part.id));
+  const reportedMissing = new Set<string>();
   const stocks = new Map(problem.stock.map(stock => [stock.id, stock]));
   const seen = new Map<string, number>();
   const usage = new Map<string, { owned: number; purchased: number }>();
@@ -43,14 +45,19 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
       errors.push(error('unknown-stock', `Unknown stock: ${plan.stockId}`));
       continue;
     }
-    if (plan.stockCount !== 1) errors.push(error('invalid-stock-count', `Stock count must be 1 for ${stock.name ?? stock.id}`));
+    if (plan.stockCount !== 1) errors.push(error('invalid-stock-count', `Stock count must be 1: ${stock.name ?? stock.id}`));
 
     let used = problem.trim;
     const cuts = Array.isArray(plan.cuts) ? plan.cuts : [];
     for (const cut of cuts) {
       const part = parts.get(cut.partId);
-      if (!part || cut.length !== part.length) {
+      if (!part) {
         errors.push(error('unexpected-part', `Unexpected part cut: ${cut.partId}`, cut.partId));
+      } else if (missingLengthPartIds.has(part.id)) {
+        if (!reportedMissing.has(part.id)) errors.push(error('missing-length', `Part is missing a usable length: ${part.name ?? part.id}`, part.id));
+        reportedMissing.add(part.id);
+      } else if (cut.length !== part.length) {
+        errors.push(error('cut-length-mismatch', `Cut length mismatch: ${part.name ?? part.id}`, part.id));
       } else {
         seen.set(part.id, (seen.get(part.id) ?? 0) + 1);
         if (part.crossSection) {
@@ -89,7 +96,10 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
   }
 
   for (const [partId, quantity] of expected) {
-    if ((seen.get(partId) ?? 0) !== quantity) errors.push(error('part-quantity-mismatch', `Part quantity mismatch: ${partId}`, partId));
+    if (missingLengthPartIds.has(partId)) {
+      const part = parts.get(partId)!;
+      if (quantity > 0 && !reportedMissing.has(partId)) errors.push(error('missing-length', `Part is missing a usable length: ${part.name ?? part.id}`, partId));
+    } else if ((seen.get(partId) ?? 0) !== quantity) errors.push(error('part-quantity-mismatch', `Part quantity mismatch: ${partId}`, partId));
   }
   for (const [stockId, counts] of usage) {
     const stock = stocks.get(stockId)!;

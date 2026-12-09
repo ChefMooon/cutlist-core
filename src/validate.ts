@@ -51,6 +51,11 @@ function expectInt(value: unknown, path: string, minimum: number, maximum?: numb
   }
 }
 
+function expectOptionalPartDimension(value: unknown, path: string): void {
+  if (value === undefined || value === 0) return;
+  if (!safeInteger(value, 1)) throw new Error(`${path} must be a safe integer >= 0`);
+}
+
 function expectPositiveFinite(value: unknown, path: string): void {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(`${path} must be a positive finite number`);
@@ -89,7 +94,7 @@ function validateBoard(value: unknown): void {
   value.parts.forEach((part, index) => {
     const path = `problem.parts[${index}]`;
     if (!isRecord(part)) return;
-    expectInt(part.length, `${path}.length`, 1);
+    expectOptionalPartDimension(part.length, `${path}.length`);
     expectInt(part.quantity, `${path}.quantity`, 0, MAX_PART_QUANTITY);
     if (part.crossSection !== undefined) {
       expectObject(part.crossSection, `${path}.crossSection`);
@@ -138,8 +143,8 @@ function validateSheet(value: unknown): void {
   value.parts.forEach((part, index) => {
     const path = `problem.parts[${index}]`;
     if (!isRecord(part)) return;
-    expectInt(part.length, `${path}.length`, 1);
-    expectInt(part.width, `${path}.width`, 1);
+    expectOptionalPartDimension(part.length, `${path}.length`);
+    expectOptionalPartDimension(part.width, `${path}.width`);
     expectInt(part.quantity, `${path}.quantity`, 0, MAX_PART_QUANTITY);
     expectOptionalBoolean(part, 'grainLocked', path);
   });

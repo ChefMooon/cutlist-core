@@ -151,6 +151,53 @@ describe('board optimizer contracts', () => {
     expect(hugeQty.verification.errors[0]?.code).toBe('invalid-input');
   });
 
+  it('skips missing lengths and optimizes usable parts without duplicate errors', () => {
+    for (const missingLength of [0, undefined]) {
+      const candidate = {
+        ...problem,
+        parts: [problem.parts[0]!, { id: 'missing', name: 'Missing', length: missingLength, quantity: 1 }],
+      } as BoardProblem;
+      const result = optimizeBoards(candidate);
+      expect(result.plans.flatMap(plan => plan.cuts.map(cut => cut.partId))).toEqual(['a', 'a']);
+      expect(result.verification.valid).toBe(false);
+      expect(result.warnings.filter(item => item.code === 'missing-length')).toEqual([
+        { code: 'missing-length', message: 'Missing is missing a usable length', partId: 'missing' },
+      ]);
+      expect(result.verification.errors.filter(item => item.code === 'missing-length')).toEqual([
+        { code: 'missing-length', message: 'Part is missing a usable length: Missing', partId: 'missing' },
+      ]);
+      expect(result.verification.errors.some(item => item.code === 'part-quantity-mismatch')).toBe(false);
+      expect(result.warnings.some(item => item.code === 'invalid-plan')).toBe(false);
+    }
+  });
+
+  it('rejects invalid board part lengths as whole-problem input errors', () => {
+    for (const length of [-1, 1.5, '10', Number.NaN]) {
+      const result = optimizeBoards({ ...problem, parts: [{ id: 'bad', length, quantity: 1 }] as unknown as BoardProblem['parts'] });
+      expect(result.verification.errors[0]?.code).toBe('invalid-input');
+      expect(result.warnings[0]?.code).toBe('invalid-input');
+    }
+  });
+
+  it('independently rejects cuts for missing-length parts, including zero quantity', () => {
+    const part = { id: 'missing', name: 'Missing', length: 0, quantity: 1 };
+    const base = { ...problem, parts: [part] };
+    const stock = problem.stock[0]!;
+    const tampered = [{ stockId: stock.id, stockCount: 1, ownedUsed: 0, cost: 2_000, usedLength: problem.trim, wasteLength: stock.length - problem.trim, offcuts: [], cuts: [{ partId: 'missing', length: 0 }] }];
+    expect(verifyBoardPlan(base, tampered).errors.map(item => item.code)).toContain('missing-length');
+    expect(verifyBoardPlan({ ...base, parts: [{ ...part, quantity: 0 }] }, tampered).errors.map(item => item.code)).toContain('missing-length');
+  });
+
+  it('distinguishes a cut length mismatch from an unknown part', () => {
+    const plans = optimizeBoards({ ...problem, parts: [{ id: 'a', length: 100, quantity: 1 }] }).plans;
+    const adjusted = plans.map(plan => ({ ...plan, cuts: [{ partId: 'a', length: 99 }] }));
+    const errors = verifyBoardPlan({ ...problem, parts: [{ id: 'a', length: 100, quantity: 1 }] }, adjusted).errors;
+    expect(errors.map(item => item.code)).toContain('cut-length-mismatch');
+    expect(errors.map(item => item.code)).not.toContain('unexpected-part');
+    const unknown = verifyBoardPlan(problem, [{ ...plans[0]!, cuts: [{ partId: 'not-known', length: 1 }] }]).errors;
+    expect(unknown.map(item => item.code)).toContain('unexpected-part');
+  });
+
   it('emits invalid-plan warnings alongside oversize and no-stock warnings', () => {
     const oversized = optimizeBoards({ ...problem, parts: [{ ...problem.parts[0]!, length: 100 * inch, quantity: 1 }] });
     expect(oversized.warnings.map(warning => warning.code)).toEqual(['oversize', 'invalid-plan']);

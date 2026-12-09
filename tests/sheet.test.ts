@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { optimizeSheets } from '../src/sheet.js';
 import { verifySheetPlan } from '../src/verify-sheet.js';
-import type { SheetProblem } from '../src/types.js';
+import type { SheetPlan, SheetProblem } from '../src/types.js';
 import { naiveSheetCost } from './helpers/sheet-baselines.js';
 
 const problem: SheetProblem = {
@@ -40,9 +40,49 @@ describe('sheet optimizer', () => {
   });
   it('reports oversize/capacity and validates missing width without quantity noise', () => {
     const missing={...problem,parts:[{id:'bad',length:20,width:undefined,quantity:1}]} as unknown as SheetProblem;
-    expect(optimizeSheets(missing).verification.errors[0]!.code).toBe('invalid-input');
+    const missingResult = optimizeSheets(missing);
+    expect(missingResult.verification.valid).toBe(false);
+    expect(missingResult.warnings.filter(w => w.code === 'missing-width')).toHaveLength(1);
+    expect(missingResult.verification.errors.map(e => e.code)).toEqual(['missing-width']);
+    expect(missingResult.warnings.some(w => w.code === 'invalid-plan')).toBe(false);
+    const negative = optimizeSheets({...problem,parts:[{id:'bad',length:20,width:-1,quantity:1}]} as SheetProblem);
+    expect(negative.verification.errors[0]!.code).toBe('invalid-input');
     const tiny={...problem,stock:[{id:'tiny',length:8,width:8,price:1}]};
     expect(optimizeSheets(tiny).warnings.some(w=>w.code==='oversize')).toBe(true);expect(optimizeSheets(tiny).warnings.some(w=>w.code==='capacity')).toBe(true);
+  });
+  it('skips missing dimensions and optimizes remaining parts with specific diagnostics', () => {
+    const input: SheetProblem = { ...problem, parts: [
+      { id: 'good', length: 10, width: 10, quantity: 1 },
+      { id: 'bad-width', length: 10, width: 0, quantity: 1 },
+    ] };
+    const result = optimizeSheets(input);
+    expect(result.plans.flatMap(p => p.placements.map(x => x.partId))).toEqual(['good']);
+    expect(result.warnings.filter(w => w.code === 'missing-width')).toEqual([{ code: 'missing-width', message: 'bad-width is missing a usable width', partId: 'bad-width' }]);
+    expect(result.verification).toEqual({ valid: false, errors: [{ code: 'missing-width', message: 'Part is missing a usable width: bad-width', partId: 'bad-width' }] });
+  });
+  it('reports missing length and both dimensions once each', () => {
+    const input: SheetProblem = { ...problem, parts: [
+      { id: 'bad-length', length: 0, width: 10, quantity: 1 },
+      { id: 'both', length: 0, width: 0, quantity: 1 },
+    ] };
+    const result = optimizeSheets(input);
+    expect(result.warnings.map(w => w.code)).toEqual(['missing-length', 'missing-length', 'missing-width']);
+    expect(result.verification.errors.map(e => e.code)).toEqual(['missing-length', 'missing-length', 'missing-width']);
+    expect(result.verification.valid).toBe(false);
+    const undefinedLength = optimizeSheets({ ...problem, parts: [{ id: 'undefined-length', length: undefined as unknown as number, width: 10, quantity: 1 }] });
+    expect(undefinedLength.warnings.map(w => w.code)).toEqual(['missing-length']);
+    expect(undefinedLength.verification.errors.map(e => e.code)).toEqual(['missing-length']);
+  });
+  it('accepts zero quantity with missing width when unplaced and rejects it when placed', () => {
+    const input: SheetProblem = { parts: [{ id: 'zero', length: 10, width: 0, quantity: 0 }], stock: [{ id: 's', length: 20, width: 20, price: 1 }], kerf: 0, trim: 0 };
+    expect(optimizeSheets(input).verification).toEqual({ valid: true, errors: [] });
+    const plan: SheetPlan = { stockId: 's', stockCount: 1, ownedUsed: 0, cost: 1, usedArea: 100, wasteArea: 300, layout: 'guillotine', placements: [{ partId: 'zero', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: false }], cutTree: { type: 'part', partId: 'zero', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: false }, offcuts: [] };
+    expect(verifySheetPlan(input, [plan]).errors.map(e => e.code)).toContain('missing-width');
+  });
+  it('rejects an independently tampered placement of a zero-width part', () => {
+    const input: SheetProblem = { parts: [{ id: 'bad', length: 10, width: 0, quantity: 1 }], stock: [{ id: 's', length: 20, width: 20, price: 1 }], kerf: 0, trim: 0 };
+    const plan: SheetPlan = { stockId: 's', stockCount: 1, ownedUsed: 0, cost: 1, usedArea: 100, wasteArea: 300, layout: 'guillotine', placements: [{ partId: 'bad', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: false }], cutTree: { type: 'part', partId: 'bad', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: false }, offcuts: [] };
+    expect(verifySheetPlan(input, [plan]).errors.map(e => e.code)).toContain('missing-width');
   });
   it('removes exact duplicate part quantities across strip sheets', () => {
     const input:SheetProblem={parts:[{id:'repeat',length:6,width:6,quantity:5}],stock:[{id:'s',length:12,width:12,price:1,quantityLimit:5}],kerf:0,trim:0,layout:'simplestCuts'};
@@ -105,6 +145,12 @@ describe('sheet optimizer', () => {
     const bad=optimizeSheets({...problem,kerf:-1});expect(bad.verification.valid).toBe(false);expect(bad.verification.errors[0]!.code).toBe('invalid-input');
     expect(JSON.parse(JSON.stringify(bad))).toStrictEqual(bad);
     const huge=optimizeSheets({...problem,parts:[{...problem.parts[0]!,quantity:2**40}]});expect(huge.verification.valid).toBe(false);expect(huge.verification.errors[0]!.code).toBe('invalid-input');
+    for (const dimension of [-1, 1.5, Number.NaN, '10']) {
+      for (const key of ['length', 'width'] as const) {
+        const invalid = optimizeSheets({ ...problem, parts: [{ id: 'invalid', length: 10, width: 10, [key]: dimension as number, quantity: 1 }] });
+        expect(invalid.verification.errors[0]!.code).toBe('invalid-input');
+      }
+    }
     const result=optimizeSheets(problem);expect(JSON.parse(JSON.stringify(result))).toStrictEqual(result);
   });
 });

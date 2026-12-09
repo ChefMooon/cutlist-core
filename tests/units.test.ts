@@ -63,7 +63,8 @@ describe('input validation', () => {
   });
 
   it('rejects malformed sheet dimensions, flags, layout, and offcut bounds', () => {
-    expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], width: 0 }] })).toHaveLength(1);
+    expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], width: 0 }] })).toEqual([]);
+    expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], width: -1 }] })).toHaveLength(1);
     expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], quantity: 10_001 }] })).toHaveLength(1);
     expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], quantity: 10_000 }] })).toEqual([]);
     expect(validateSheetProblem({ ...validSheet, parts: [{ ...validSheet.parts[0], grainLocked: 'yes' }] })).toHaveLength(1);

@@ -81,6 +81,49 @@ describe('optimizeProject', () => {
     expect('name' in result.materials[0]!).toBe(false);
   });
 
+  it('optimizes valid project parts and propagates a missing sheet width diagnostic', () => {
+    const problem: ProjectProblem = {
+      materials: [
+        {
+          id: 'board',
+          kind: 'board',
+          problem: {
+            parts: [{ id: 'board-part', length: 24, quantity: 1 }],
+            stock: [{ id: 'board-stock', length: 96, price: 500 }],
+            kerf: 0,
+            trim: 0,
+          },
+        },
+        {
+          id: 'sheet',
+          kind: 'sheet',
+          problem: {
+            parts: [
+              { id: 'sheet-part', length: 24, width: 18, quantity: 1 },
+              { id: 'missing-width', length: 12, width: 0, quantity: 1 },
+            ],
+            stock: [{ id: 'sheet-stock', length: 48, width: 48, price: 1000 }],
+            kerf: 0,
+            trim: 0,
+          },
+        },
+      ],
+    };
+
+    const result = optimizeProject(problem);
+    expect(result.materials[0]!.result.plans).toHaveLength(1);
+    const sheetResult = result.materials[1]!;
+    expect(sheetResult.kind).toBe('sheet');
+    expect(sheetResult.result.plans).toHaveLength(1);
+    if (sheetResult.kind === 'sheet') {
+      expect(sheetResult.result.plans[0]!.placements.map((placement) => placement.partId)).toEqual(['sheet-part']);
+    }
+    expect(result.totalCost).toBe(1500);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ code: 'missing-width', partId: 'missing-width' }));
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toContainEqual(expect.objectContaining({ code: 'missing-width', partId: 'missing-width' }));
+  });
+
   it('rejects duplicate material IDs with invalid-input warning and verification error', () => {
     const boardProblem = {
       parts: [{ id: 'p1', length: 24, quantity: 1 }],

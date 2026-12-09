@@ -114,7 +114,7 @@
     "errors": [
       {
         "code": "cost-mismatch",
-        "message": "Sheet cost mismatch"
+        "message": "Cost mismatch: 4x8 Plywood"
       }
     ]
   }

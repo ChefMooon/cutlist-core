@@ -95,6 +95,7 @@ const labeled = rows.map(row => ({ ...row, workshop: 'Main' }));
 - **Integer units:** measures are integers in one unit chosen by the caller, so results do not depend on floating-point behavior.
 - **Golden vectors:** shared JSON test vectors (input with expected output) define correct behavior, so a port or wrapper can be checked against the same files.
 - **Bounded, non-throwing validation:** optimizers and verifiers validate inputs and return `invalid-input` errors instead of throwing, with a per-part `quantity` cap of `10,000`.
+- **Stable diagnostics:** optimizers and verifiers emit documented warning and verification error codes ([codes](docs/CODES.md)); callers should branch on `code` rather than message text. Parts missing a usable width or length receive per-part `missing-width` / `missing-length` diagnostics while remaining parts are optimized, and verification reports `valid: false`.
 
 ## Development
 
@@ -118,6 +119,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and follow [AGENTS.md](AGENTS.md). Check
 - [Vision](VISION.md): what the library is and refuses.
 - [Strategy](STRATEGY.md): what is wanted now.
 - [Architecture](docs/ARCHITECTURE.md): the library shape and component boundaries.
+- [Codes](docs/CODES.md): stable warning and verification error codes and wording rules.
 - [Releasing](docs/RELEASING.md): manual pre-publish steps before tagging a release.
 - [Changelog](CHANGELOG.md): what shipped.
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md).
