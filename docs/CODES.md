@@ -11,15 +11,19 @@ Codes and `partId` describe machine-readable identity; messages are for people. 
 - A verifier message that identifies a stock or part uses `Label: <subject>`, where the subject is `stock.name ?? stock.id` or `part.name ?? part.id`.
 - Keep machine associations in `partId`; do not require callers to parse labels or messages.
 
+## Partial plans
+
+Plans may be partial. Unplaced parts appear as `part-quantity-mismatch` verification errors and matching `invalid-plan` warnings. Unpriced stock (missing price or price 0) is never bought. Both optimizers report `capacity` only when a part that fits some stock is left unplaced, so parts that fit no stock are reported as `oversize` alone.
+
 ## `PlanWarningCode` table
 
 | Code | Emitted by | partId | Meaning |
 | --- | --- | --- | --- |
 | `invalid-input` | Board and sheet optimizers | No | Input could not be used to produce a plan |
 | `no-stock` | Board and sheet optimizers | No | No stock is available for the requested parts |
-| `oversize` | Board and sheet optimizers | Yes | A part cannot fit any available stock |
-| `missing-price` | Board and sheet optimizers | No | A purchasable stock option has no usable price |
-| `capacity` | Board and sheet optimizers | No | Available owned and limited stock quantities cannot satisfy the request |
+| `oversize` | Board and sheet optimizers | Yes | A part cannot fit any available stock; other parts are still planned |
+| `missing-price` | Board and sheet optimizers | No | Parts are left unplaced and stock without a positive price, with no owned quantity remaining and no purchase limit of 0, could have fit one of them |
+| `capacity` | Board and sheet optimizers | No | A part that fits the stock is left unplaced because owned and limited stock quantities ran out |
 | `unverified-fit` | Board optimizer | Yes | Length fits, but stock cross-section dimensions are unavailable |
 | `missing-width` | Sheet optimizer | Yes | A part width is required for a fit check but is missing |
 | `missing-length` | Board and sheet optimizers | Yes | A part length is required for a fit check but is missing |
@@ -31,7 +35,7 @@ Codes and `partId` describe machine-readable identity; messages are for people. 
 | --- | --- | --- | --- |
 | `invalid-input` | Board and sheet verifiers | No | Input or plan structure is invalid |
 | `unknown-stock` | Board and sheet verifiers | No | A plan refers to stock absent from the problem |
-| `invalid-stock-count` | Board and sheet verifiers | No | A plan has an invalid stock count |
+| `invalid-stock-count` | Board and sheet verifiers | No | A plan has a stock count other than 1 |
 | `unexpected-part` | Board and sheet verifiers | Yes | A sheet cut-tree leaf or board cut references an unknown part |
 | `cut-length-mismatch` | Board verifier | Yes | A cut length differs from the referenced part length |
 | `cross-section-undersize` | Board verifier | Yes | Stock cross-section is too small for the part |

@@ -1,5 +1,5 @@
 {
-  "description": "Reports an oversize warning and failed verification when a required part exceeds usable length of every available board stock.",
+  "description": "Plans the parts that fit and reports an oversize warning and failed verification for a part longer than every available board.",
   "input": {
     "parts": [
       {
@@ -29,7 +29,18 @@
     "minOffcut": 304800
   },
   "expected": {
-    "plans": [],
+    "plans": [
+      {
+        "stockId": "board-8ft",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 900,
+        "usedLength": 787400,
+        "wasteLength": 1651000,
+        "offcuts": [1651000],
+        "cuts": [{ "partId": "short-rail", "length": 762000 }]
+      }
+    ],
     "warnings": [
       {
         "code": "oversize",
@@ -38,24 +49,14 @@
       },
       {
         "code": "invalid-plan",
-        "message": "Part quantity mismatch: short-rail",
-        "partId": "short-rail"
-      },
-      {
-        "code": "invalid-plan",
         "message": "Part quantity mismatch: long-beam",
         "partId": "long-beam"
       }
     ],
-    "totalCost": 0,
+    "totalCost": 900,
     "verification": {
       "valid": false,
       "errors": [
-        {
-          "code": "part-quantity-mismatch",
-          "message": "Part quantity mismatch: short-rail",
-          "partId": "short-rail"
-        },
         {
           "code": "part-quantity-mismatch",
           "message": "Part quantity mismatch: long-beam",

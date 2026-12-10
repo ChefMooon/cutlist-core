@@ -32,6 +32,10 @@ describe('board optimizer contracts', () => {
     expect(result.warnings[0]?.code).toBe('oversize');
     expect(result.verification.valid).toBe(false);
     expect(result.verification.errors.map(item => item.code)).toContain('part-quantity-mismatch');
+    const mixed = optimizeBoards({ ...problem, parts: [problem.parts[0]!, { ...problem.parts[1]!, length: 100 * inch, quantity: 1 }] });
+    expect(mixed.plans.flatMap(plan => plan.cuts.map(cut => cut.partId))).toContain('a');
+    expect(mixed.totalCost).toBeGreaterThan(0);
+    expect(mixed.verification.errors.filter(item => item.code === 'part-quantity-mismatch').map(item => item.partId)).toEqual(['b']);
   });
 
   it('uses owned boards before purchased boards', () => {
@@ -56,6 +60,72 @@ describe('board optimizer contracts', () => {
     const result = optimizeBoards(limited);
     expect(result.verification.valid).toBe(false);
     expect(result.warnings.some(warning => warning.code === 'capacity')).toBe(true);
+    expect(result.plans).toHaveLength(1);
+    expect(result.totalCost).toBe(8_000);
+    expect(result.warnings.some(warning => warning.code === 'missing-price')).toBe(false);
+    expect(new Set(verifyBoardPlan(limited, result.plans).errors.map(item => item.code))).toEqual(new Set(['part-quantity-mismatch']));
+  });
+
+  it('ranks partial stock orderings by placed pieces, cost, then plan count deterministically', () => {
+    const morePieces: BoardProblem = { parts: [
+      { id: 'x', length: 60, quantity: 1 }, { id: 'y', length: 50, quantity: 2, crossSection: { width: 20, thickness: 20 } }, { id: 'big', length: 500, quantity: 1 },
+    ], stock: [
+      { id: 'a', length: 100, width: 30, thickness: 30, price: 10, quantityLimit: 1 },
+      { id: 'b', length: 60, width: 10, thickness: 10, price: 100, quantityLimit: 1 },
+    ], kerf: 0, trim: 0 };
+    const placed = optimizeBoards(morePieces);
+    expect(placed.plans.flatMap(plan => plan.cuts.map(cut => cut.partId)).sort()).toEqual(['x', 'y', 'y']);
+    expect(placed.totalCost).toBe(110);
+    expect(placed.warnings.map(warning => warning.code)).toEqual(['oversize', 'invalid-plan']);
+
+    const cheap: BoardProblem = { parts: [{ id: 'ok', length: 60, quantity: 1 }, { id: 'big', length: 500, quantity: 1 }], stock: [
+      { id: 'a', length: 100, price: 20 }, { id: 'b', length: 100, price: 10 },
+    ], kerf: 0, trim: 0 };
+    const cheaper = optimizeBoards(cheap);
+    expect(cheaper.plans).toHaveLength(1);
+    expect(cheaper.totalCost).toBe(10);
+    expect(cheaper.plans[0]?.stockId).toBe('b');
+    const fewer: BoardProblem = { parts: [{ id: 'half', length: 50, quantity: 2 }, { id: 'big', length: 500, quantity: 1 }], stock: [
+      { id: 'a', length: 50, ownedQuantity: 2 }, { id: 'b', length: 100, ownedQuantity: 1 },
+    ], kerf: 0, trim: 0 };
+    const first = optimizeBoards(fewer);
+    expect(first.plans).toHaveLength(1);
+    expect(first.plans[0]?.stockId).toBe('b');
+    expect(optimizeBoards({ ...fewer, stock: [...fewer.stock].reverse() })).toEqual(first);
+  });
+
+  it('emits missing-price only for unpriced stock that could be bought and fit an unplaced part', () => {
+    const base: BoardProblem = { parts: [{ id: 'rail', length: 80, quantity: 2 }], stock: [
+      { id: 'priced', length: 100, price: 10, quantityLimit: 1 }, { id: 'unpriced', length: 50 },
+    ], kerf: 0, trim: 0 };
+    expect(optimizeBoards(base).warnings.map(warning => warning.code)).toEqual(['capacity', 'invalid-plan']);
+    const fitting = { ...base, stock: [base.stock[0]!, { id: 'unpriced', length: 100 }] };
+    expect(optimizeBoards(fitting).warnings.map(warning => warning.code)).toEqual(['missing-price', 'capacity', 'invalid-plan']);
+    expect(optimizeBoards({ ...fitting, stock: [base.stock[0]!, { id: 'unpriced', length: 100, quantityLimit: 0 }] }).warnings.map(warning => warning.code)).toEqual(['capacity', 'invalid-plan']);
+    const crossSection = { ...base, parts: [{ id: 'rail', length: 80, quantity: 2, crossSection: { width: 20, thickness: 20 } }], stock: [
+      { id: 'priced', length: 100, width: 30, thickness: 30, price: 10, quantityLimit: 1 },
+      { id: 'unpriced', length: 100, width: 10, thickness: 10 },
+    ] };
+    expect(optimizeBoards(crossSection).warnings.some(warning => warning.code === 'missing-price')).toBe(false);
+    const allOversize = optimizeBoards({ ...base, parts: [{ id: 'big', length: 500, quantity: 1 }], stock: [{ id: 'unpriced', length: 100 }] });
+    expect(allOversize.plans).toEqual([]);
+    expect(allOversize.warnings.map(warning => warning.code)).toEqual(['oversize', 'invalid-plan']);
+  });
+
+  it('keeps partial plans when cross sections are unverified or a length is missing', () => {
+    const partial: BoardProblem = { parts: [
+      { id: 'rail', length: 60, quantity: 1, crossSection: { width: 2, thickness: 2 } }, { id: 'beam', length: 150, quantity: 1 },
+    ], stock: [{ id: 'stock', length: 100, price: 10 }], kerf: 0, trim: 0 };
+    const result = optimizeBoards(partial);
+    expect(result.plans).toHaveLength(1);
+    expect(result.warnings.map(warning => warning.code)).toEqual(['oversize', 'unverified-fit', 'invalid-plan']);
+    expect(result.verification.errors).toEqual([
+      expect.objectContaining({ code: 'cross-section-unverified', partId: 'rail' }),
+      expect.objectContaining({ code: 'part-quantity-mismatch', partId: 'beam' }),
+    ]);
+    const missing = optimizeBoards({ ...partial, parts: [partial.parts[0]!, { id: 'missing', length: 0, quantity: 1 }, partial.parts[1]!] });
+    expect(missing.plans).toHaveLength(1);
+    expect(missing.warnings.map(warning => warning.code).slice(0, 2)).toEqual(['missing-length', 'oversize']);
   });
 
   it('benchmarks a small case against exact and naive costs', () => {

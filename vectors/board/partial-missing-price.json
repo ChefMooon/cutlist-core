@@ -1,0 +1,24 @@
+{
+  "description": "Uses unpriced owned stock, then reports an oversize part, the missing price and the capacity shortfall.",
+  "input": {
+    "parts": [{ "id": "rail", "length": 60, "quantity": 2 }, { "id": "beam", "length": 150, "quantity": 1 }],
+    "stock": [{ "id": "owned", "length": 100, "ownedQuantity": 1 }],
+    "kerf": 0,
+    "trim": 0
+  },
+  "expected": {
+    "plans": [{ "stockId": "owned", "stockCount": 1, "ownedUsed": 1, "cost": 0, "usedLength": 60, "wasteLength": 40, "offcuts": [40], "cuts": [{ "partId": "rail", "length": 60 }] }],
+    "warnings": [
+      { "code": "oversize", "message": "beam does not fit available stock length or cross-section", "partId": "beam" },
+      { "code": "missing-price", "message": "Stock requires a positive price or remaining owned quantity" },
+      { "code": "capacity", "message": "Available owned and limited stock quantities are insufficient" },
+      { "code": "invalid-plan", "message": "Part quantity mismatch: rail", "partId": "rail" },
+      { "code": "invalid-plan", "message": "Part quantity mismatch: beam", "partId": "beam" }
+    ],
+    "totalCost": 0,
+    "verification": { "valid": false, "errors": [
+      { "code": "part-quantity-mismatch", "message": "Part quantity mismatch: rail", "partId": "rail" },
+      { "code": "part-quantity-mismatch", "message": "Part quantity mismatch: beam", "partId": "beam" }
+    ] }
+  }
+}

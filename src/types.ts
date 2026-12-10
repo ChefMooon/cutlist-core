@@ -15,6 +15,7 @@ export type BoardStock = {
   length: number;
   width?: number;
   thickness?: number;
+  /** Price in the caller's integer currency unit. Missing or 0 means this stock cannot be bought; only `ownedQuantity` is used. `priceBasis` decides whether it is per piece or per board foot. */
   price?: number;
   priceBasis?: PriceBasis;
   ownedQuantity?: number;
@@ -26,6 +27,7 @@ export type BoardProblem = {
   parts: BoardPart[];
   stock: BoardStock[];
   kerf: number;
+  /** Length reserved once per board. */
   trim: number;
   minOffcut?: number;
   unitsPerInch?: number;
@@ -35,6 +37,7 @@ export type BoardCut = { partId: string; length: number };
 
 export type BoardPlan = {
   stockId: string;
+  /** Always 1 in 0.x: each plan describes one board. Verifiers reject other values. */
   stockCount: number;
   ownedUsed: number;
   cost: number;
@@ -100,6 +103,7 @@ export type VerificationError = { code: VerificationErrorCode; message: string; 
 export type VerificationResult = { valid: boolean; errors: VerificationError[] };
 
 export type BoardResult = {
+  /** Plans for the parts that could be placed. May be partial; check `verification.valid`. */
   plans: BoardPlan[];
   warnings: PlanWarning[];
   totalCost: number;
@@ -123,7 +127,9 @@ export type SheetStock = {
   name?: string;
   length: number;
   width: number;
+  /** Informational only; not used for fitting. */
   thickness?: number;
+  /** Price in the caller's integer currency unit. Missing or 0 means this stock cannot be bought; only `ownedQuantity` is used. */
   price?: number;
   ownedQuantity?: number;
   quantityLimit?: number;
@@ -134,6 +140,7 @@ export type SheetProblem = {
   parts: SheetPart[];
   stock: SheetStock[];
   kerf: number;
+  /** Margin removed from each of the four edges of every sheet. */
   trim: number;
   minOffcut?: SheetMinOffcut;
   layout?: SheetLayoutPreference;
@@ -148,6 +155,7 @@ export type SheetPlacement = { partId: string; rect: Rect; rotated: boolean };
 
 export type SheetPlan = {
   stockId: string;
+  /** Always 1 in 0.x: each plan describes one sheet. Verifiers reject other values. */
   stockCount: number;
   ownedUsed: number;
   cost: number;
@@ -160,6 +168,7 @@ export type SheetPlan = {
 };
 
 export type SheetResult = {
+  /** Plans for the parts that could be placed. May be partial; check `verification.valid`. */
   plans: SheetPlan[];
   warnings: PlanWarning[];
   totalCost: number;

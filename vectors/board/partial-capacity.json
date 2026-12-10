@@ -1,0 +1,21 @@
+{
+  "description": "Returns the boards that can be bought within the purchase limit and reports the shortfall.",
+  "input": {
+    "parts": [{ "id": "rail", "length": 60, "quantity": 3 }],
+    "stock": [{ "id": "stock", "length": 100, "price": 10, "quantityLimit": 2 }],
+    "kerf": 0,
+    "trim": 0
+  },
+  "expected": {
+    "plans": [
+      { "stockId": "stock", "stockCount": 1, "ownedUsed": 0, "cost": 10, "usedLength": 60, "wasteLength": 40, "offcuts": [40], "cuts": [{ "partId": "rail", "length": 60 }] },
+      { "stockId": "stock", "stockCount": 1, "ownedUsed": 0, "cost": 10, "usedLength": 60, "wasteLength": 40, "offcuts": [40], "cuts": [{ "partId": "rail", "length": 60 }] }
+    ],
+    "warnings": [
+      { "code": "capacity", "message": "Available owned and limited stock quantities are insufficient" },
+      { "code": "invalid-plan", "message": "Part quantity mismatch: rail", "partId": "rail" }
+    ],
+    "totalCost": 20,
+    "verification": { "valid": false, "errors": [{ "code": "part-quantity-mismatch", "message": "Part quantity mismatch: rail", "partId": "rail" }] }
+  }
+}

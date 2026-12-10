@@ -56,6 +56,28 @@ describe('project shared stock pool allocation', () => {
     expect(result.pools?.[0]?.materials).toEqual([{ materialId: 'multi-bin', ownedUsed: 2, purchased: 2 }]);
   });
 
+  it('counts partial material plans against shared pool stock', () => {
+    const sharedStock = { id: 'stock', length: 100, price: 10, poolId: 'shared' };
+    const problem: ProjectProblem = {
+      materials: [
+        { id: 'first', kind: 'board', problem: { parts: [{ id: 'big', length: 500, quantity: 1 }, { id: 'rail', length: 60, quantity: 1 }], stock: [sharedStock], kerf: 0, trim: 0 } },
+        { id: 'second', kind: 'board', problem: { parts: [{ id: 'rail', length: 60, quantity: 2 }], stock: [sharedStock], kerf: 0, trim: 0 } },
+      ],
+      stockPools: [{ id: 'shared', kind: 'board', quantityLimit: 2 }],
+    };
+    const result = optimizeProject(problem);
+    expect(result.pools?.[0]).toMatchObject({ purchased: 2 });
+    expect(result.pools?.[0]?.materials).toEqual([
+      { materialId: 'first', ownedUsed: 0, purchased: 1 }, { materialId: 'second', ownedUsed: 0, purchased: 1 },
+    ]);
+    expect(result.totalCost).toBe(20);
+    expect(result.materials.map(material => material.result.warnings.map(warning => warning.code))).toEqual([
+      ['oversize', 'invalid-plan'], ['capacity', 'invalid-plan'],
+    ]);
+    expect(result.verification.valid).toBe(false);
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+  });
+
   it('reports zero use for later materials after a pool is exhausted', () => {
     const result = optimizeProject({
       materials: [board('first', 's1'), board('second', 's2')],

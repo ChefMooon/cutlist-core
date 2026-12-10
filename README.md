@@ -99,6 +99,14 @@ const labeled = rows.map(row => ({ ...row, workshop: 'Main' }));
 - **Explicit shared stock:** projects may define optional `stockPools` and opt material stock into a pool with `poolId`; matching stock ids alone do not share inventory. Pooled stock entries must not declare their own `ownedQuantity` or `quantityLimit`, and a material may reference each pool at most once. `poolId` is a project-only field: standalone board and sheet optimizers validate it as a non-empty string, then ignore it when planning.
 - **Order-based pool allocation:** pooled owned stock and purchase limits are consumed in project material array order. `ProjectResult.pools` reports usage, and `verifyProjectPools` independently checks that report and the aggregate pool limits; its diagnostics are listed in [codes](docs/CODES.md).
 
+## Behavior notes
+
+- **Partial plans:** both optimizers return plans for what fits, with `oversize` warnings for parts that fit no stock and `capacity` (and `missing-price` when applicable) warnings when parts that do fit are left over because stock ran out; `verification.valid` is false whenever a requested part is not placed, so check it before using a result. Board results rank stock orderings by pieces placed, then cost, then fewer plans. This is a heuristic search, not a guaranteed optimum.
+- **Price:** missing or 0 means the stock cannot be bought; only owned quantity is used.
+- **Trim:** board `trim` is reserved once per board; sheet `trim` is taken from each of the four edges.
+- Sheet `thickness` is informational and not used for fitting.
+- `stockCount` is always 1 in 0.x; verifiers reject other values.
+
 ## Development
 
 Requires Node.js `>=22` for development and build tooling (the built library targets Node.js `>=20`).

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { optimizeSheets } from '../src/sheet.js';
 import { verifySheetPlan } from '../src/verify-sheet.js';
 import type { SheetPlan, SheetProblem } from '../src/types.js';
@@ -38,7 +39,7 @@ describe('sheet optimizer', () => {
     const input:SheetProblem={parts:Array.from({length:4},(_,i)=>({id:`p${i}`,length:10,width:10,quantity:1})),stock:[{id:'small',length:10,width:10,price:500},{id:'large',length:20,width:20,price:1500}],kerf:0,trim:0};
     expect(naiveSheetCost(input)).toBe(2000);const result=optimizeSheets(input);expect(result.verification.valid).toBe(true);expect(result.totalCost).toBe(1500);expect(result.plans[0]!.stockId).toBe('large');
   });
-  it('reports oversize/capacity and validates missing width without quantity noise', () => {
+  it('reports oversize without capacity and validates missing width without quantity noise', () => {
     const missing={...problem,parts:[{id:'bad',length:20,width:undefined,quantity:1}]} as unknown as SheetProblem;
     const missingResult = optimizeSheets(missing);
     expect(missingResult.verification.valid).toBe(false);
@@ -48,7 +49,7 @@ describe('sheet optimizer', () => {
     const negative = optimizeSheets({...problem,parts:[{id:'bad',length:20,width:-1,quantity:1}]} as SheetProblem);
     expect(negative.verification.errors[0]!.code).toBe('invalid-input');
     const tiny={...problem,stock:[{id:'tiny',length:8,width:8,price:1}]};
-    expect(optimizeSheets(tiny).warnings.some(w=>w.code==='oversize')).toBe(true);expect(optimizeSheets(tiny).warnings.some(w=>w.code==='capacity')).toBe(true);
+    expect(optimizeSheets(tiny).warnings.some(w=>w.code==='oversize')).toBe(true);expect(optimizeSheets(tiny).warnings.some(w=>w.code==='capacity')).toBe(false);
   });
   it('skips missing dimensions and optimizes remaining parts with specific diagnostics', () => {
     const input: SheetProblem = { ...problem, parts: [
@@ -160,4 +161,57 @@ it('reports a matched rotated grain-locked part once', () => {
   const plan = optimizeSheets(input).plans[0]!;
   const changed = { ...plan, placements: plan.placements.map(p => ({ ...p, rotated: true })), cutTree: { type: 'part' as const, partId: 'a', rect: { x: 0, y: 0, width: 10, height: 10 }, rotated: true } };
   expect(verifySheetPlan(input, [changed]).errors.filter(e => e.code === 'grain-lock-violated')).toHaveLength(1);
+});
+
+describe('sheet behavior fixes', () => {
+  it('skips unfit parts and keeps the guillotine layout', () => {
+    const base = JSON.parse(readFileSync('vectors/sheet/basic-guillotine.json', 'utf8'));
+    const input: SheetProblem = { ...base.input, parts: [...base.input.parts, { id: 'oversize', name: 'Oversize Panel', length: 3048000, width: 457200, quantity: 1, grainLocked: true }] };
+    const result = optimizeSheets(input);
+    expect(result.plans).toEqual(optimizeSheets(base.input).plans);
+    expect(result.plans[0]!.layout).toBe('guillotine');
+    expect(result.totalCost).toBe(6500);
+    expect(result.verification).toEqual({ valid: false, errors: [{ code: 'part-quantity-mismatch', message: 'Part quantity mismatch: oversize', partId: 'oversize' }] });
+  });
+
+  it('emits missing-price only for purchasable fitting unpriced stock', () => {
+    const base: SheetProblem = { kerf: 0, trim: 0, parts: [{ id: 'panel', length: 80, width: 80, quantity: 2, grainLocked: true }], stock: [
+      { id: 'priced', length: 100, width: 100, price: 10, quantityLimit: 1 }, { id: 'unpriced', length: 50, width: 50 },
+    ] };
+    const codes = (stock: SheetProblem['stock'], parts = base.parts) => optimizeSheets({ ...base, stock, parts }).warnings.map(w => w.code);
+    const pricedLimited = optimizeSheets({ ...base, stock: base.stock });
+    expect(pricedLimited.plans).toHaveLength(1);
+    expect(codes(base.stock)).toEqual(['capacity', 'invalid-plan']);
+    const fittingUnpriced = optimizeSheets({ ...base, stock: [{ ...base.stock[0]!, id: 'priced' }, { id: 'unpriced', length: 100, width: 100 }] });
+    expect(fittingUnpriced.plans).toHaveLength(1);
+    expect(codes([{ ...base.stock[0]!, id: 'priced' }, { id: 'unpriced', length: 100, width: 100 }])).toEqual(['missing-price', 'capacity', 'invalid-plan']);
+    const unavailableUnpriced = optimizeSheets({ ...base, stock: [{ ...base.stock[0]!, id: 'priced' }, { id: 'unpriced', length: 100, width: 100, quantityLimit: 0 }] });
+    expect(unavailableUnpriced.plans).toHaveLength(1);
+    expect(codes([{ ...base.stock[0]!, id: 'priced' }, { id: 'unpriced', length: 100, width: 100, quantityLimit: 0 }])).toEqual(['capacity', 'invalid-plan']);
+    const ownedOnly = optimizeSheets({ ...base, stock: [{ id: 'unpriced', length: 100, width: 100, ownedQuantity: 1 }] });
+    expect(ownedOnly.plans).toHaveLength(1);
+    expect(ownedOnly.plans[0]?.ownedUsed).toBe(1);
+    expect(codes([{ id: 'unpriced', length: 100, width: 100, ownedQuantity: 1 }])).toEqual(['missing-price', 'capacity', 'invalid-plan']);
+    const oversize = optimizeSheets({ ...base, stock: [{ id: 'unpriced', length: 100, width: 100 }], parts: [{ id: 'big', length: 500, width: 500, quantity: 1 }] });
+    expect(oversize.plans).toHaveLength(0);
+    expect(codes([{ id: 'unpriced', length: 100, width: 100 }], [{ id: 'big', length: 500, width: 500, quantity: 1 }])).toEqual(['oversize', 'invalid-plan']);
+  });
+
+  it('reports oversize and capacity together, and omits capacity when no stock exists', () => {
+    const input: SheetProblem = { kerf: 0, trim: 0, parts: [{ id: 'panel', length: 80, width: 80, quantity: 2, grainLocked: true }, { id: 'big', length: 500, width: 500, quantity: 1 }], stock: [{ id: 'priced', length: 100, width: 100, price: 10, quantityLimit: 1 }] };
+    const result = optimizeSheets(input);
+    expect(result.plans).toHaveLength(1);
+    expect(result.warnings.map(w => w.code)).toEqual(['oversize', 'capacity', 'invalid-plan', 'invalid-plan']);
+    const none = optimizeSheets({ ...problem, stock: [] });
+    expect(none.plans).toEqual([]);
+    expect(none.warnings.map(w => w.code)).toEqual(['no-stock', 'oversize', 'oversize', 'invalid-plan', 'invalid-plan']);
+  });
+
+  it('checks allowed orientation when deciding whether unpriced stock fits', () => {
+    const run = (grainLocked: boolean) => optimizeSheets({ kerf: 0, trim: 0, parts: [{ id: 'panel', length: 40, width: 90, quantity: 3, grainLocked }], stock: [
+      { id: 'priced', length: 100, width: 100, price: 10, quantityLimit: 1 }, { id: 'unpriced', length: 90, width: 40 },
+    ] }).warnings.map(w => w.code);
+    expect(run(true)).not.toContain('missing-price');
+    expect(run(false)).toContain('missing-price');
+  });
 });

@@ -5,7 +5,7 @@
 Serves `VISION.md`. The vision decides what is allowed; this file decides what is wanted now.
 
 ## Current focus
-Make it exist: extract the board and sheet optimizers and their verifiers from PlankPlan Studio into a standalone package, and publish a first 0.x version to npm.
+Publish 0.1.0: the board and sheet optimizers and verifiers are extracted into this package; finish pre-release behaviour fixes and documentation, then publish the first 0.x version to npm.
 
 ## Bets
 ### Define narrow public types
@@ -35,5 +35,7 @@ Done when: `npm pack --dry-run` lists only intended files, a first 0.x version i
 - Provenance publishing proves impractical: publish manually and record the limit.
 
 ## Current facts
-- The repository exists locally and has no commits.
+- The optimizers, verifiers, golden vectors and tests are implemented and committed in this repository.
+- The package has not been published to npm.
+- A tag-triggered publish workflow exists; the first release is manual (see `docs/RELEASING.md`).
 - The package name `@chefmooon/cutlist-core` returned 404 on the npm registry on 2026-12-09; npm account ownership of the scope is unconfirmed.

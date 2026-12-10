@@ -63,7 +63,9 @@ function permutations<T>(items: T[], limit = 720): T[][] {
   return result;
 }
 
-function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): BoardPlan[] | undefined {
+type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number };
+
+function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): Selection {
   let remaining = [...pieces];
   const plans: BoardPlan[] = [];
   for (const stock of order) {
@@ -90,31 +92,33 @@ function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProble
     }
     const picked = new Set(bins.flat());
     remaining = remaining.filter(piece => !picked.has(piece));
-    if (!remaining.length) return plans;
+    if (!remaining.length) break;
   }
-  return undefined;
+  return { plans, unplaced: remaining, cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
 }
 
-function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem): BoardPlan[] | undefined {
-  let best: BoardPlan[] | undefined;
-  let bestCost = Number.POSITIVE_INFINITY;
+function isBetter(a: Selection, b: Selection): boolean {
+  if (a.unplaced.length !== b.unplaced.length) return a.unplaced.length < b.unplaced.length;
+  if (a.cost !== b.cost) return a.cost < b.cost;
+  return a.plans.length < b.plans.length;
+}
+
+function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem): Selection {
+  let best: Selection | undefined;
   for (const order of permutations(stocks)) {
     const candidate = planForOrder(pieces, order, problem);
-    if (!candidate) continue;
-    const cost = candidate.reduce((sum, plan) => sum + plan.cost, 0);
-    if (cost < bestCost || (cost === bestCost && candidate.length < (best?.length ?? Infinity))) {
+    if (!best || isBetter(candidate, best)) {
       best = candidate;
-      bestCost = cost;
     }
   }
-  return best;
+  return best!;
 }
 
 function emptyResult(warnings: PlanWarning[], verification: BoardResult['verification']): BoardResult {
   return { plans: [], warnings, totalCost: 0, verification };
 }
 
-/** Packs one-dimensional board parts using deterministic first-fit decreasing and stock-mix search. */
+/** Packs board parts using deterministic first-fit decreasing and stock-mix search. Returns the parts that can be placed, ranks orderings by pieces placed, then cost, then plan count, and verification fails when any requested piece is missing. */
 export function optimizeBoards(problem: BoardProblem): BoardResult {
   const inputErrors = validateBoardProblem(problem);
   if (inputErrors.length) {
@@ -139,33 +143,33 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
   }
 
   const stocks = [...problem.stock].sort((a, b) => compareIds(a.id, b.id));
-  let selected: BoardPlan[] | undefined;
+  let plans: BoardPlan[] = [];
   if (!stocks.length) {
     warnings.push({ code: 'no-stock', message: 'No stock options are available' });
   } else {
     const oversized = usableParts.filter(part => !stocks.some(stock =>
       part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
     for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section`, partId: part.id });
-    if (!oversized.length) {
-      selected = selectStockMix(pieces, stocks, problem);
-      if (!selected) {
-        if (stocks.some(stock => priceOf(stock, problem) === undefined && (stock.quantityLimit === undefined || stock.quantityLimit > 0))) {
-          warnings.push({ code: 'missing-price', message: 'Stock requires a positive price or remaining owned quantity' });
-        }
-        warnings.push({ code: 'capacity', message: 'Available owned and limited stock quantities are insufficient' });
-      } else {
-        const stockById = new Map(stocks.map(stock => [stock.id, stock]));
-        const unverifiedPartIds = new Set(selected.filter(plan => {
-          const stock = stockById.get(plan.stockId)!;
-          return stock.width === undefined || stock.thickness === undefined;
-        }).flatMap(plan => plan.cuts.map(cut => cut.partId)));
-        for (const part of problem.parts.filter(part => unverifiedPartIds.has(part.id) && part.crossSection)) {
-          warnings.push({ code: 'unverified-fit', message: `${part.name ?? part.id} length fits, but stock cross-section is unverified`, partId: part.id });
-        }
+    const oversizedIds = new Set(oversized.map(part => part.id));
+    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem);
+    plans = selection.plans;
+    if (selection.unplaced.length > 0) {
+      if (stocks.some(stock => priceOf(stock, problem) === undefined && stock.quantityLimit !== 0 &&
+        plans.filter(plan => plan.stockId === stock.id && plan.ownedUsed === 1).length >= (stock.ownedQuantity ?? 0) &&
+        selection.unplaced.some(piece => fits([piece], stock, problem.kerf, problem.trim)))) {
+        warnings.push({ code: 'missing-price', message: 'Stock requires a positive price or remaining owned quantity' });
       }
+      warnings.push({ code: 'capacity', message: 'Available owned and limited stock quantities are insufficient' });
+    }
+    const stockById = new Map(stocks.map(stock => [stock.id, stock]));
+    const unverifiedPartIds = new Set(plans.filter(plan => {
+      const stock = stockById.get(plan.stockId)!;
+      return stock.width === undefined || stock.thickness === undefined;
+    }).flatMap(plan => plan.cuts.map(cut => cut.partId)));
+    for (const part of problem.parts.filter(part => unverifiedPartIds.has(part.id) && part.crossSection)) {
+      warnings.push({ code: 'unverified-fit', message: `${part.name ?? part.id} length fits, but stock cross-section is unverified`, partId: part.id });
     }
   }
-  const plans = selected ?? [];
   const verification = verifyBoardPlan(problem, plans);
   for (const item of verification.errors) {
     if (item.code !== 'cross-section-unverified' && item.code !== 'missing-length') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });

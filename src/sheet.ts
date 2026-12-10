@@ -38,10 +38,11 @@ function pack(items: Item[], stock: SheetStock, kerf: number, trim: number, minS
   for (const item of items) {
     let choice: { index: number; result: NonNullable<ReturnType<typeof tryPlacement>> } | undefined;
     for (let i = 0; i < opens.length; i++) { const result = tryPlacement(opens[i]!, item, kerf, true); if (result) { choice = { index: i, result }; break; } }
-    if (!choice) { if (!placements.length) return; break; }
+    if (!choice) continue;
     const [open] = opens.splice(choice.index, 1); if (open!.tree === tree) tree = choice.result.tree; else tree = replaceTree(tree, open!.tree, choice.result.tree);
     opens.push(...choice.result.opens); placements.push({ partId: item.part.id, rect: choice.result.rect, rotated: choice.result.rotated });
   }
+  if (!placements.length) return;
   return { tree, placements, offcuts: opens.map(o => o.rect).filter(r => area(r) > 0 && Math.min(r.width, r.height) >= minShort && Math.max(r.width, r.height) >= minLong) };
 }
 function packStrips(items: Item[], stock: SheetStock, kerf: number, trim: number, minShort: number, minLong: number): Packed | undefined {
@@ -64,6 +65,11 @@ function packStrips(items: Item[], stock: SheetStock, kerf: number, trim: number
   const tree=rips(0,trim,usableWidth);return{tree,placements,offcuts:offcuts.filter(r=>area(r)>0&&Math.min(r.width,r.height)>=minShort&&Math.max(r.width,r.height)>=minLong)};
 }
 
+function fitsSheet(part: SheetPart, stock: SheetStock, trim: number): boolean {
+  const orientations = [[part.width, part.length], ...(part.grainLocked ? [] : [[part.length, part.width]])];
+  return orientations.some(([w, h]) => w! <= stock.width - 2 * trim && h! <= stock.length - 2 * trim);
+}
+
 export function optimizeSheets(problem: SheetProblem): SheetResult {
   const validation = validateSheetProblem(problem);
   if (validation.length) return { plans: [], warnings: validation.map(e=>({code:'invalid-input',message:e.message,...(e.partId?{partId:e.partId}:{})})), totalCost:0, verification:{valid:false,errors:validation} };
@@ -82,12 +88,12 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
   }
   const stocks=[...problem.stock].sort((a,b)=>a.length*a.width-b.length*b.width||compareIds(a.id,b.id));
   if(!stocks.length)warnings.push({code:'no-stock',message:'No sheet stock options are available'});
-  for(const part of usableParts)if(!stocks.some(s=>[ [part.width,part.length],...(part.grainLocked?[]:[[part.length,part.width]]) ].some(([w,h])=>w<=s.width-2*problem.trim&&h<=s.length-2*problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
+  for(const part of usableParts)if(!stocks.some(s=>fitsSheet(part,s,problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
   let remaining=[...items];const used=new Map<string,{owned:number;bought:number}>();const min=problem.minOffcut??{shortSide:0,longSide:0};
   while(remaining.length){const candidates=stocks.flatMap(stock=>(problem.layout==='simplestCuts'?['strips'] as const:['guillotine','strips'] as const).map(layout=>{const packed=layout==='strips'?packStrips(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide):pack(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide);if(!packed)return undefined;const u=used.get(stock.id)??{owned:0,bought:0};const price=priceOf(stock);const marginalCost=u.owned<(stock.ownedQuantity??0)?0:price??Number.POSITIVE_INFINITY;return{stock,packed,layout,count:packed.placements.length,price,marginalCost};})).filter((x):x is NonNullable<typeof x>=>!!x&&(x.price!==undefined||(used.get(x.stock.id)?.owned??0)<(x.stock.ownedQuantity??0)));
     candidates.sort((a,b)=>a.marginalCost/a.count-b.marginalCost/b.count||cutCount(a.packed.tree)-cutCount(b.packed.tree)||(a.layout===b.layout?0:a.layout==='strips'?-1:1)||a.stock.length*a.stock.width-b.stock.length*b.stock.width);
     const selected=candidates.find(c=>{const u=used.get(c.stock.id)??{owned:0,bought:0};return u.owned+u.bought<(c.stock.ownedQuantity??0)+(c.price===undefined?0:c.stock.quantityLimit??Number.MAX_SAFE_INTEGER);});
-    if(!selected){if(stocks.some(s=>priceOf(s)===undefined&&(used.get(s.id)?.owned??0)>=(s.ownedQuantity??0)))warnings.push({code:'missing-price',message:'Sheet stock requires a positive price or remaining owned quantity'});warnings.push({code:'capacity',message:'Available owned and limited sheet quantities are insufficient'});break;}
+    if(!selected){if(remaining.some(i=>stocks.some(s=>fitsSheet(i.part,s,problem.trim)))){if(stocks.some(s=>priceOf(s)===undefined&&s.quantityLimit!==0&&(used.get(s.id)?.owned??0)>=(s.ownedQuantity??0)&&remaining.some(i=>fitsSheet(i.part,s,problem.trim))))warnings.push({code:'missing-price',message:'Sheet stock requires a positive price or remaining owned quantity'});warnings.push({code:'capacity',message:'Available owned and limited sheet quantities are insufficient'});}break;}
     const u=used.get(selected.stock.id)??{owned:0,bought:0};const ownedUsed=u.owned<(selected.stock.ownedQuantity??0)?1:0;if(ownedUsed)u.owned++;else u.bought++;used.set(selected.stock.id,u);
     const placedCounts=new Map<string,number>();for(const p of selected.packed.placements)placedCounts.set(p.partId,(placedCounts.get(p.partId)??0)+1);
     remaining=remaining.filter(i=>{const count=placedCounts.get(i.part.id)??0;if(!count)return true;placedCounts.set(i.part.id,count-1);return false;});
