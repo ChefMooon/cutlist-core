@@ -2,7 +2,7 @@
 
 Contributions, bug reports, and suggestions are welcome. For a bug, describe what you expected, what happened, and a minimal input that reproduces it. For security issues, follow [SECURITY.md](SECURITY.md).
 
-The library is pre-release: its code is in this repository and has not been published to npm yet. Bug reports, tested changes, and comments on the [vision](VISION.md), [strategy](STRATEGY.md) and [architecture](docs/ARCHITECTURE.md) are all useful.
+The library is an early 0.x release. Bug reports, tested changes, and comments on the [vision](VISION.md), [strategy](STRATEGY.md) and [architecture](docs/ARCHITECTURE.md) are all useful.
 
 ## Make a change
 

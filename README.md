@@ -4,11 +4,11 @@
 
 > **AI disclosure:** This software was built with AI assistance under human design and review. Found a problem? Please report it.
 
-**Status: pre-release (`v0.1.0` extracted, not yet published to npm).** The core library, independent verifiers, unit helpers, golden vectors, and build/test tooling are implemented in this repository; the package has not yet been published to the npm registry.
+**Status: early 0.x release.** The core library, independent verifiers, unit helpers, golden vectors, and build/test tooling are implemented in this repository.
 
 ## Install
 
-Pre-release (not yet published to npm):
+Install the package:
 
 ```sh
 npm install @chefmooon/cutlist-core

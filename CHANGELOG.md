@@ -5,6 +5,8 @@ Format based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - [Warning and verification code reference](docs/CODES.md), including message wording rules and automated checks that keep source emissions, TypeScript catalogs, and documentation in sync.
