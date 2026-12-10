@@ -1,9 +1,12 @@
 {
   "name": "@chefmooon/cutlist-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure TypeScript board and sheet cutlist optimizer with independent plan verification.",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/ChefMooon/cutlist-core.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChefMooon/cutlist-core.git"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -17,7 +20,12 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
