@@ -16,15 +16,17 @@ flowchart TD
   BO --> BP["Try stock orderings, first-fit longest first<br/>keep most pieces, then lowest cost, then fewest boards"]
   BP --> BL["If pieces are left: warn capacity,<br/>plus missing-price if unpriced stock could have fit"]
   BL --> BU["Warn unverified-fit where the board<br/>lacks width or thickness"]
-  G -->|sheets| SN["Warn no-stock if there is none"]
-  SN --> SO["Warn oversize for parts that fit no sheet<br/>(with no stock, that is every part)"]
+  G -->|sheets| SS{"Any stock?"}
+  SS -->|no| SN["Warn no-stock"]
+  SS -->|yes| SO["Warn oversize for parts that fit no sheet"]
   SO --> SP["Buy one sheet at a time<br/>(see the sheet buying loop)"]
   SP --> SL["If a piece that fits some sheet is left: warn capacity,<br/>plus missing-price if unpriced stock could have fit"]
   BN --> V["Verify the plans independently"]
   BU --> V
   SL --> V
+  SN --> V
   V --> W["Add an invalid-plan warning per verification error<br/>except missing dimensions<br/>(boards also leave out unverified cross-section)"]
   W --> R["Return plans (may be partial), warnings,<br/>total cost and verification"]
   class BS,BN,BO,BP,BL,BU blue
-  class SN,SO,SP,SL orange
+  class SS,SN,SO,SP,SL orange
   class X pink

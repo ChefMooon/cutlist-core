@@ -33,6 +33,8 @@ Format based on Keep a Changelog.
 
 ### Fixed
 
+- Fixed guillotine cut trees when kerf consumes a narrow remainder, and exclude any candidate that fails independent verification from ranking.
+- Empty sheet stock lists no longer emit per-part `oversize`; independent verification still reports unplaced parts through `invalid-plan` warnings.
 - `optimizeBoards` reports `missing-price` only when unpriced stock that could be bought would have fit an unplaced part.
 - Detect cuts for zero-quantity board parts and avoid duplicate grain-lock errors for matching sheet placements.
 - Sheet guillotine layouts are no longer discarded when a part does not fit: unfit parts are skipped, so `cheapest` mode does not silently fall back to strips.

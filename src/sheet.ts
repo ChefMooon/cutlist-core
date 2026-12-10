@@ -22,11 +22,11 @@ function tryPlacement(open: Open, item: Item, kerf: number, rotationAllowed: boo
     const rect = { x, y, width: o.width, height: o.height };
     const part: SheetCutTree = { type: 'part', partId: p.id, rect, rotated: o.rotated };
     const opens: Open[] = [];
-    const rightWidth = width - o.width - (width > o.width ? kerf : 0);
-    const lowerHeight = height - o.height - (height > o.height ? kerf : 0);
+    const rightWidth = width - o.width;
+    const lowerHeight = height - o.height;
     let tree: SheetCutTree = part;
-    if (lowerHeight > 0) { const r = { x, y: y + o.height + kerf, width: o.width, height: lowerHeight }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'y', at: o.height, kerf, before: tree, after: leaf }; opens.push({ rect: r, tree: leaf }); }
-    if (rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: rightWidth, height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; opens.push({ rect: r, tree: leaf }); tree = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; }
+    if (lowerHeight > 0) { const r = { x, y: y + o.height + kerf, width: o.width, height: Math.max(0, lowerHeight - kerf) }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'y', at: o.height, kerf, before: tree, after: leaf }; if (r.height > 0) opens.push({ rect: r, tree: leaf }); }
+    if (rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: Math.max(0, rightWidth - kerf), height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; if (r.width > 0) opens.push({ rect: r, tree: leaf }); }
     return { tree, opens, rect, rotated: o.rotated };
   }
 }
@@ -70,6 +70,23 @@ function fitsSheet(part: SheetPart, stock: SheetStock, trim: number): boolean {
   return orientations.some(([w, h]) => w! <= stock.width - 2 * trim && h! <= stock.length - 2 * trim);
 }
 
+function isValidPacked(problem: SheetProblem, stock: SheetStock, packed: Packed, layout: SheetPlan['layout']): boolean {
+  const counts = new Map<string, number>();
+  for (const placement of packed.placements) counts.set(placement.partId, (counts.get(placement.partId) ?? 0) + 1);
+  const parts = problem.parts.flatMap(part => {
+    const quantity = counts.get(part.id) ?? 0;
+    return quantity ? [{ ...part, quantity }] : [];
+  });
+  const candidateProblem = { ...problem, parts, stock: [{ ...stock, ownedQuantity: Math.max(stock.ownedQuantity ?? 0, 1) }] };
+  const usedArea = packed.placements.reduce((sum, placement) => sum + area(placement.rect), 0);
+  const candidate: SheetPlan = {
+    stockId: stock.id, stockCount: 1, ownedUsed: 1, cost: 0, usedArea,
+    wasteArea: stock.width * stock.length - usedArea, layout,
+    placements: packed.placements, cutTree: packed.tree, offcuts: packed.offcuts,
+  };
+  return verifySheetPlan(candidateProblem, [candidate]).valid;
+}
+
 export function optimizeSheets(problem: SheetProblem): SheetResult {
   const validation = validateSheetProblem(problem);
   if (validation.length) return { plans: [], warnings: validation.map(e=>({code:'invalid-input',message:e.message,...(e.partId?{partId:e.partId}:{})})), totalCost:0, verification:{valid:false,errors:validation} };
@@ -87,10 +104,11 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
     return{plans,warnings,totalCost:0,verification};
   }
   const stocks=[...problem.stock].sort((a,b)=>a.length*a.width-b.length*b.width||compareIds(a.id,b.id));
-  if(!stocks.length)warnings.push({code:'no-stock',message:'No sheet stock options are available'});
-  for(const part of usableParts)if(!stocks.some(s=>fitsSheet(part,s,problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
   let remaining=[...items];const used=new Map<string,{owned:number;bought:number}>();const min=problem.minOffcut??{shortSide:0,longSide:0};
-  while(remaining.length){const candidates=stocks.flatMap(stock=>(problem.layout==='simplestCuts'?['strips'] as const:['guillotine','strips'] as const).map(layout=>{const packed=layout==='strips'?packStrips(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide):pack(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide);if(!packed)return undefined;const u=used.get(stock.id)??{owned:0,bought:0};const price=priceOf(stock);const marginalCost=u.owned<(stock.ownedQuantity??0)?0:price??Number.POSITIVE_INFINITY;return{stock,packed,layout,count:packed.placements.length,price,marginalCost};})).filter((x):x is NonNullable<typeof x>=>!!x&&(x.price!==undefined||(used.get(x.stock.id)?.owned??0)<(x.stock.ownedQuantity??0)));
+  if(!stocks.length)warnings.push({code:'no-stock',message:'No sheet stock options are available'});
+  else {
+  for(const part of usableParts)if(!stocks.some(s=>fitsSheet(part,s,problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
+  while(remaining.length){const candidates=stocks.flatMap(stock=>(problem.layout==='simplestCuts'?['strips'] as const:['guillotine','strips'] as const).map(layout=>{const packed=layout==='strips'?packStrips(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide):pack(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide);if(!packed||!isValidPacked(problem,stock,packed,layout))return undefined;const u=used.get(stock.id)??{owned:0,bought:0};const price=priceOf(stock);const marginalCost=u.owned<(stock.ownedQuantity??0)?0:price??Number.POSITIVE_INFINITY;return{stock,packed,layout,count:packed.placements.length,price,marginalCost};})).filter((x):x is NonNullable<typeof x>=>!!x&&(x.price!==undefined||(used.get(x.stock.id)?.owned??0)<(x.stock.ownedQuantity??0)));
     candidates.sort((a,b)=>a.marginalCost/a.count-b.marginalCost/b.count||cutCount(a.packed.tree)-cutCount(b.packed.tree)||(a.layout===b.layout?0:a.layout==='strips'?-1:1)||a.stock.length*a.stock.width-b.stock.length*b.stock.width);
     const selected=candidates.find(c=>{const u=used.get(c.stock.id)??{owned:0,bought:0};return u.owned+u.bought<(c.stock.ownedQuantity??0)+(c.price===undefined?0:c.stock.quantityLimit??Number.MAX_SAFE_INTEGER);});
     if(!selected){if(remaining.some(i=>stocks.some(s=>fitsSheet(i.part,s,problem.trim)))){if(stocks.some(s=>priceOf(s)===undefined&&s.quantityLimit!==0&&(used.get(s.id)?.owned??0)>=(s.ownedQuantity??0)&&remaining.some(i=>fitsSheet(i.part,s,problem.trim))))warnings.push({code:'missing-price',message:'Sheet stock requires a positive price or remaining owned quantity'});warnings.push({code:'capacity',message:'Available owned and limited sheet quantities are insufficient'});}break;}
@@ -98,6 +116,7 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
     const placedCounts=new Map<string,number>();for(const p of selected.packed.placements)placedCounts.set(p.partId,(placedCounts.get(p.partId)??0)+1);
     remaining=remaining.filter(i=>{const count=placedCounts.get(i.part.id)??0;if(!count)return true;placedCounts.set(i.part.id,count-1);return false;});
     const usedArea=selected.packed.placements.reduce((s,p)=>s+area(p.rect),0);plans.push({stockId:selected.stock.id,stockCount:1,ownedUsed,cost:(selected.price??0)*(1-ownedUsed),usedArea,wasteArea:selected.stock.width*selected.stock.length-usedArea,layout:selected.layout,placements:selected.packed.placements,cutTree:selected.packed.tree,offcuts:selected.packed.offcuts});
+  }
   }
   const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
 }

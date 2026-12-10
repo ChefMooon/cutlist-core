@@ -35,6 +35,24 @@ describe('sheet optimizer', () => {
     const input:SheetProblem={parts:[{id:'turn',length:18,width:30,quantity:1}],stock:[{id:'narrow',length:40,width:20,price:1}],kerf:0,trim:0};
     const result=optimizeSheets(input);expect(result.verification.valid).toBe(true);expect(result.plans[0]!.placements[0]!.rotated).toBe(true);
   });
+  it('keeps a valid strips plan when kerf consumes the remaining edge', () => {
+    const input: SheetProblem = { parts: [{ id: 'panel', length: 50, width: 97, quantity: 1, grainLocked: true }], stock: [{ id: 'sheet', length: 100, width: 100, price: 1 }], kerf: 5, trim: 0, layout: 'cheapest' };
+    const result = optimizeSheets(input);
+    expect(result.verification).toEqual({ valid: true, errors: [] });
+    expect(result.plans).toHaveLength(1);
+    expect(result.plans[0]!.layout).toBe('strips');
+  });
+  it('keeps a valid guillotine plan when kerf consumes an edge remainder', () => {
+    const input: SheetProblem = { parts: [
+      { id: 'top', length: 50, width: 97, quantity: 1, grainLocked: true },
+      { id: 'right', length: 42, width: 49, quantity: 1, grainLocked: true },
+      { id: 'left', length: 42, width: 40, quantity: 1, grainLocked: true },
+    ], stock: [{ id: 'sheet', length: 100, width: 100, price: 1 }], kerf: 5, trim: 0, layout: 'cheapest' };
+    const result = optimizeSheets(input);
+    expect(result.verification).toEqual({ valid: true, errors: [] });
+    expect(result.plans).toHaveLength(1);
+    expect(result.plans[0]!.layout).toBe('guillotine');
+  });
   it('beats a deterministic one-sheet-per-part baseline when larger stock nests more cheaply', () => {
     const input:SheetProblem={parts:Array.from({length:4},(_,i)=>({id:`p${i}`,length:10,width:10,quantity:1})),stock:[{id:'small',length:10,width:10,price:500},{id:'large',length:20,width:20,price:1500}],kerf:0,trim:0};
     expect(naiveSheetCost(input)).toBe(2000);const result=optimizeSheets(input);expect(result.verification.valid).toBe(true);expect(result.totalCost).toBe(1500);expect(result.plans[0]!.stockId).toBe('large');
@@ -204,7 +222,8 @@ describe('sheet behavior fixes', () => {
     expect(result.warnings.map(w => w.code)).toEqual(['oversize', 'capacity', 'invalid-plan', 'invalid-plan']);
     const none = optimizeSheets({ ...problem, stock: [] });
     expect(none.plans).toEqual([]);
-    expect(none.warnings.map(w => w.code)).toEqual(['no-stock', 'oversize', 'oversize', 'invalid-plan', 'invalid-plan']);
+    expect(none.warnings.map(w => w.code)).toEqual(['no-stock', 'invalid-plan', 'invalid-plan']);
+    expect(none.verification.valid).toBe(false);
   });
 
   it('checks allowed orientation when deciding whether unpriced stock fits', () => {

@@ -1,0 +1,69 @@
+{
+  "description": "Keeps a verification-valid plan when kerf consumes the narrow remaining sheet edge.",
+  "input": {
+    "parts": [
+      {
+        "id": "panel",
+        "length": 50,
+        "width": 97,
+        "quantity": 1,
+        "grainLocked": true
+      }
+    ],
+    "stock": [
+      {
+        "id": "sheet",
+        "length": 100,
+        "width": 100,
+        "price": 1
+      }
+    ],
+    "kerf": 5,
+    "trim": 0,
+    "layout": "cheapest"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "sheet",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 1,
+        "usedArea": 4850,
+        "wasteArea": 5150,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "panel",
+            "rect": { "x": 0, "y": 0, "width": 97, "height": 50 },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "cut",
+          "axis": "x",
+          "at": 97,
+          "kerf": 5,
+          "before": {
+            "type": "cut",
+            "axis": "y",
+            "at": 50,
+            "kerf": 5,
+            "before": {
+              "type": "part",
+              "partId": "panel",
+              "rect": { "x": 0, "y": 0, "width": 97, "height": 50 },
+              "rotated": false
+            },
+            "after": { "type": "offcut", "rect": { "x": 0, "y": 55, "width": 97, "height": 45 } }
+          },
+          "after": { "type": "offcut", "rect": { "x": 102, "y": 0, "width": 0, "height": 100 } }
+        },
+        "offcuts": [{ "x": 0, "y": 55, "width": 97, "height": 45 }]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 1,
+    "verification": { "valid": true, "errors": [] }
+  }
+}

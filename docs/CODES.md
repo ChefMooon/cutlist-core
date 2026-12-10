@@ -13,13 +13,15 @@ Codes and `partId` describe machine-readable identity; messages are for people. 
 
 ## Partial plans
 
-Plans may be partial. Unplaced parts appear as `part-quantity-mismatch` verification errors and matching `invalid-plan` warnings. Unpriced stock (missing price or price 0) is never bought. Both optimizers report `capacity` only when a part that fits some stock is left unplaced, so parts that fit no stock are reported as `oversize` alone.
+Plans may be partial. Unplaced parts appear as `part-quantity-mismatch` verification errors and matching `invalid-plan` warnings. Unpriced stock (missing price or price 0) is never bought. Both optimizers report `capacity` only when a part that fits some stock is left unplaced, so parts that fit no stock are reported as `oversize` alone. With an empty stock list, both optimizers report `no-stock` without per-part `oversize`; independent verification still fails for unplaced parts and adds `invalid-plan` warnings.
+
+For pooled material plans, use the `optimizeProject` result and `verifyProjectPools` for verification. `optimizeProject` verifies each material against a copy whose stock has the pool's remaining owned quantity and purchase limit; checking that plan alone against the original material can report `owned-stock-exceeded`.
 
 ## `PlanWarningCode` table
 
 | Code | Emitted by | partId | Meaning |
 | --- | --- | --- | --- |
-| `invalid-input` | Board and sheet optimizers | No | Input could not be used to produce a plan |
+| `invalid-input` | Board, sheet, and project optimizers | No | Input could not be used to produce a plan |
 | `no-stock` | Board and sheet optimizers | No | No stock is available for the requested parts |
 | `oversize` | Board and sheet optimizers | Yes | A part cannot fit any available stock; other parts are still planned |
 | `missing-price` | Board and sheet optimizers | No | Parts are left unplaced and stock without a positive price, with no owned quantity remaining and no purchase limit of 0, could have fit one of them |
@@ -27,7 +29,7 @@ Plans may be partial. Unplaced parts appear as `part-quantity-mismatch` verifica
 | `unverified-fit` | Board optimizer | Yes | Length fits, but stock cross-section dimensions are unavailable |
 | `missing-width` | Sheet optimizer | Yes | A part width is required for a fit check but is missing |
 | `missing-length` | Board and sheet optimizers | Yes | A part length is required for a fit check but is missing |
-| `invalid-plan` | Board and sheet optimizers | Maybe | Independent verification found an error in the generated plan |
+| `invalid-plan` | Board, sheet, and project optimizers | Maybe | Independent verification found an error in the generated plan or project pool report |
 
 ## `VerificationErrorCode` table
 

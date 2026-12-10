@@ -9,10 +9,10 @@ stateDiagram-v2
   state "Placed on a board or sheet" as Placed
   state "Unplaced, oversize: warning oversize" as Over
   state "Unplaced, stock ran out: warning capacity, maybe missing-price" as Cap
-  state "Unplaced, no stock at all: warning no-stock (sheets add oversize)" as None
   state "Passes verification" as Ok
   state "Board cross-section unknown: warning unverified-fit, error cross-section-unverified" as Unver
   state "Fails verification: error part-quantity-mismatch, warning invalid-plan" as Short
+  state "Unplaced, no stock at all: warning no-stock" as None
   [*] --> Req
   Req --> Drop : quantity is 0
   Req --> Skip : a dimension is missing or 0
@@ -24,9 +24,9 @@ stateDiagram-v2
   Placed --> Ok : every piece of the part placed
   Placed --> Unver : board stock lacks width or thickness
   Placed --> Short : other pieces of the part left over
-  None --> Short
   Over --> Short
   Cap --> Short
+  None --> Short
   Drop --> [*]
   Skip --> [*]
   Ok --> [*]
