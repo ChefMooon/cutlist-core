@@ -7,6 +7,8 @@ Format based on Keep a Changelog.
 
 ### Changed
 
+- Publishing now rejects tags whose commits are not contained in main.
+
 - Documented the dev-to-main pull request release flow after 0.1.1.
 - Documented optimizer measurement, improvements, and regression lessons.
 - Updated publishing actions and release guidance for staged approvals and the published 0.1.0 release.

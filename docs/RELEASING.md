@@ -12,6 +12,8 @@ A new trusted publisher configuration expires if it does not publish successfull
 
 Version 0.1.1 is not yet published and is waiting for the owner to set up npm Trusted Publishing. Release it from `main`: update the version, changelog and release status as appropriate, commit and push `main`, then push the matching `v<version>` tag. Obtain the owner's go-ahead for every push.
 
+The publish workflow refuses tags whose commits are not contained in `main`.
+
 ## Releases after 0.1.1
 
 1. Prepare the version, dated changelog entry and release documentation on `dev`.
