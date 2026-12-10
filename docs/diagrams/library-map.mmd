@@ -1,0 +1,40 @@
+---
+title: Library map - public functions and who calls whom
+---
+flowchart TB
+  subgraph caller["Typical caller sequence"]
+    direction LR
+    S1["1. Convert to integer units"] --> S2["2. Build a problem"] --> S3["3. Optimize"] --> S4["4. Check verification.valid<br/>and warnings"] --> S5["5. Format the result"]
+  end
+  subgraph opt["Optimizers"]
+    OP["optimizeProject"]
+    OB["optimizeBoards"]
+    OS["optimizeSheets"]
+  end
+  subgraph ver["Verifiers (also callable directly)"]
+    VP["verifyProjectPools"]
+    VB["verifyBoardPlan"]
+    VS["verifySheetPlan"]
+  end
+  subgraph fmt["Formatters (read results)"]
+    CSV["formatCutCsv"] --> ROWS["cutRows"]
+    JSON["formatResultJson"]
+  end
+  subgraph units["Unit helpers"]
+    CONV["umFromInches, umFromMillimeters<br/>inchesFromUm, millimetersFromUm<br/>UM_PER_INCH"]
+    BF["boardFootPrice"]
+  end
+  S1 -.-> CONV
+  S3 -.-> opt
+  S5 -.-> fmt
+  OP -->|each board material| OB
+  OP -->|each sheet material| OS
+  OP -->|pool totals| VP
+  OB -->|its own plans| VB
+  OS -->|its own plans| VS
+  OB -->|board-foot stock| BF
+  VB -->|board-foot stock| BF
+  class OP,OB,OS blue
+  class VP,VB,VS teal
+  class CSV,ROWS,JSON purple
+  class CONV,BF yellow

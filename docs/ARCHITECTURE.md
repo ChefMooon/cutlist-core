@@ -25,6 +25,8 @@ A single pure TypeScript package, `@chefmooon/cutlist-core`, with no runtime dep
 
 Warning and verification error codes and their message wording rules are cataloged in [CODES.md](CODES.md).
 
+See the [diagrams](diagrams/README.md) for data shapes, call flow and optimizer behaviour.
+
 ## 3. Key flow
 
 1. The caller passes parts, stock, prices, and settings as plain JSON-serializable data.

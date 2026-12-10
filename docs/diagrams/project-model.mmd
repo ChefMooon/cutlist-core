@@ -1,0 +1,72 @@
+---
+title: Project request and result (? = optional, = shows the default)
+---
+classDiagram
+  direction TB
+  class ProjectProblem {
+    materials : ProjectMaterial[]
+    stockPools? : ProjectStockPool[] = none
+  }
+  class ProjectMaterial {
+    <<union>>
+    id : string, unique
+    name? : string
+    kind : board or sheet
+  }
+  class ProjectBoardMaterial {
+    kind : board
+    problem : BoardProblem
+  }
+  class ProjectSheetMaterial {
+    kind : sheet
+    problem : SheetProblem
+  }
+  class ProjectStockPool {
+    id : string, unique
+    kind : board or sheet
+    ownedQuantity? : int = 0
+    quantityLimit? : int = no purchase limit
+  }
+  class ProjectResult {
+    materials : ProjectMaterialResult[]
+    pools? : ProjectPoolResult[], if stockPools given
+    totalCost : int
+    warnings : PlanWarning[]
+    verification : VerificationResult
+  }
+  class ProjectMaterialResult {
+    <<union>>
+    id : string
+    name? : string
+    kind : board or sheet
+  }
+  class ProjectBoardMaterialResult {
+    kind : board
+    result : BoardResult
+  }
+  class ProjectSheetMaterialResult {
+    kind : sheet
+    result : SheetResult
+  }
+  class ProjectPoolResult {
+    id : string
+    kind : board or sheet
+    ownedUsed : int
+    purchased : int
+    materials : ProjectPoolMaterialUse[]
+  }
+  class ProjectPoolMaterialUse {
+    materialId : string
+    ownedUsed : int
+    purchased : int
+  }
+  ProjectProblem *-- ProjectMaterial : materials
+  ProjectProblem *-- ProjectStockPool : stockPools
+  ProjectMaterial <|-- ProjectBoardMaterial
+  ProjectMaterial <|-- ProjectSheetMaterial
+  ProjectProblem ..> ProjectResult : optimizeProject
+  ProjectResult *-- ProjectMaterialResult : materials
+  ProjectResult *-- ProjectPoolResult : pools
+  ProjectMaterialResult <|-- ProjectBoardMaterialResult
+  ProjectMaterialResult <|-- ProjectSheetMaterialResult
+  ProjectPoolResult *-- ProjectPoolMaterialUse : materials

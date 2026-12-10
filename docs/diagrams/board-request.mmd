@@ -1,0 +1,39 @@
+---
+title: Board request (? = optional, = shows the default)
+---
+classDiagram
+  direction TB
+  class BoardProblem {
+    parts : BoardPart[]
+    stock : BoardStock[]
+    kerf : int, 0 or more
+    trim : int, once per board
+    minOffcut? : int = 0
+    unitsPerInch? : number, needed for board-foot
+  }
+  class BoardPart {
+    id : string, unique
+    name? : string = id in messages
+    length : int, 0 or missing skips the part
+    quantity : int, 0 to 10000
+    crossSection? : CrossSection = not checked
+  }
+  class CrossSection {
+    width : int, 1 or more
+    thickness : int, 1 or more
+  }
+  class BoardStock {
+    id : string, unique
+    name? : string = id in messages
+    length : int, 1 or more
+    width? : int, needed for board-foot
+    thickness? : int, needed for board-foot
+    price? : int, missing or 0 = cannot be bought
+    priceBasis? : piece or board-foot = piece
+    ownedQuantity? : int = 0
+    quantityLimit? : int = no purchase limit
+    poolId? : string, used only by projects
+  }
+  BoardProblem *-- BoardPart : parts
+  BoardProblem *-- BoardStock : stock
+  BoardPart o-- CrossSection : crossSection

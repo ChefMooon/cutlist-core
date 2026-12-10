@@ -1,0 +1,44 @@
+---
+title: Board result (? = optional)
+---
+classDiagram
+  direction TB
+  class BoardResult {
+    plans : BoardPlan[], may be partial
+    warnings : PlanWarning[]
+    totalCost : int
+    verification : VerificationResult
+  }
+  class BoardPlan {
+    stockId : string
+    stockCount : int, always 1
+    ownedUsed : int, 0 or 1
+    cost : int, 0 if owned
+    usedLength : int
+    wasteLength : int
+    offcuts : int[], the waste if large enough
+    cuts : BoardCut[]
+  }
+  class BoardCut {
+    partId : string
+    length : int
+  }
+  class PlanWarning {
+    code : PlanWarningCode, 9 codes
+    message : string
+    partId? : string
+  }
+  class VerificationResult {
+    valid : boolean
+    errors : VerificationError[]
+  }
+  class VerificationError {
+    code : VerificationErrorCode, 33 codes
+    message : string
+    partId? : string
+  }
+  BoardResult *-- BoardPlan : plans
+  BoardResult *-- PlanWarning : warnings
+  BoardResult *-- VerificationResult : verification
+  BoardPlan *-- BoardCut : cuts
+  VerificationResult *-- VerificationError : errors

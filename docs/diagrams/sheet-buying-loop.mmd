@@ -1,0 +1,21 @@
+---
+title: Sheet buying loop - one sheet per round
+---
+flowchart TD
+  A["Pieces sorted by longest side"] --> B{"Pieces left?"}
+  B -->|no| Z["Done"]
+  B -->|yes| C["Trial-fill one sheet for every stock and layout<br/>cheapest: guillotine and strips<br/>simplestCuts: strips only"]
+  C --> D["Discard trials that place nothing, and stock<br/>with no price and no owned sheet left"]
+  D --> E["Rank the trials:<br/>1. lowest cost per piece placed (owned sheet costs 0)<br/>2. fewest cuts<br/>3. strips before guillotine<br/>4. smaller sheet area"]
+  E --> F{"Best trial whose stock<br/>is under its owned count<br/>plus purchase limit?"}
+  F -->|found| G{"Owned sheet of<br/>that stock left?"}
+  G -->|yes| H["Use it, cost 0"]
+  G -->|no| I["Buy one at its price"]
+  H --> J["Add the plan, remove the placed pieces"]
+  I --> J
+  J --> B
+  F -->|none| K{"Does a leftover piece<br/>fit any sheet size?"}
+  K -->|yes| L["Warn capacity, plus missing-price if<br/>unpriced stock could have fit"]
+  K -->|no| M["No new warning (already oversize)"]
+  L --> S["Stop with a partial result"]
+  M --> S

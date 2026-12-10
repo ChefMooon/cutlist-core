@@ -1,0 +1,29 @@
+---
+title: Worked example from vectors/sheet/basic-guillotine.json
+---
+flowchart TD
+  REQ["REQUEST, in inches<br/>Side 30 x 18, qty 2<br/>Shelf 24 x 18, qty 2<br/>Top 24 x 12, qty 1<br/>all grain locked<br/>Sheet 96 x 48<br/>price 6500, owned 0<br/>kerf 1/8, trim 1/2<br/>min offcut 6 x 12<br/>layout cheapest"]
+  REQ --> C1
+  subgraph tree["CUT TREE"]
+    C1{"cut x at 18"}
+    C1 --> C2{"cut y at 30"}
+    C2 --> P1["Side<br/>18 x 30"]
+    C2 --> C3{"cut y at 30"}
+    C3 --> P2["Side<br/>18 x 30"]
+    C3 --> C4{"cut y at 24"}
+    C4 --> P3["Shelf<br/>18 x 24"]
+    C4 --> O1["offcut<br/>18 x 10 5/8"]
+    C1 --> C5{"cut x at 18"}
+    C5 --> C6{"cut y at 24"}
+    C6 --> P4["Shelf<br/>18 x 24"]
+    C6 --> C7{"cut x at 12"}
+    C7 --> C8{"cut y at 24"}
+    C8 --> P5["Top<br/>12 x 24"]
+    C8 --> O2["offcut<br/>12 x 46 3/4"]
+    C7 --> O3["scrap, too narrow<br/>5 7/8 x 70 7/8"]
+    C5 --> O4["offcut<br/>10 3/4 x 95"]
+  end
+  tree --> PLAN["RESULTING PLAN<br/>1 sheet, cost 6500<br/>guillotine layout<br/>5 parts, none rotated<br/>used 2232 sq in<br/>waste 2376 sq in<br/>3 offcuts kept<br/>no warnings<br/>verification valid"]
+  class P1,P2,P3,P4,P5 teal
+  class O1,O2,O4 yellow
+  class O3 pink

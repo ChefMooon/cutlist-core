@@ -1,0 +1,29 @@
+---
+title: optimizeProject with shared stock pools
+---
+sequenceDiagram
+  participant C as Caller
+  participant P as optimizeProject
+  participant K as Pool counters
+  participant O as optimizeBoards or optimizeSheets
+  participant V as verifyProjectPools
+  C->>P: materials and stockPools
+  alt project input or pool references are invalid
+    P-->>C: no materials, invalid-input warnings, valid = false
+  else input accepted
+    P->>K: start each pool at its owned count and purchase limit
+    loop each material, in array order
+      P->>K: read what is left in the pools it references
+      K-->>P: owned left, limit left
+      P->>O: material problem with those counts in place of poolId
+      O-->>P: result with its own verification
+      P->>K: subtract owned used and sheets or boards bought
+      Note over P,K: record this material's use of each pool
+    end
+    P->>P: list every pool's use, add up cost and warnings
+    P->>V: original problem and combined result
+    V->>V: recount pool use from the plans
+    V-->>P: pool errors, if any
+    Note over P,V: valid only if every material and the pools pass.<br/>Pool errors also become invalid-plan warnings
+    P-->>C: materials, pools, totalCost, warnings, verification
+  end

@@ -1,0 +1,81 @@
+---
+title: Sheet result and cut tree (? = optional)
+---
+classDiagram
+  direction TB
+  class SheetResult {
+    plans : SheetPlan[], may be partial
+    warnings : PlanWarning[]
+    totalCost : int
+    verification : VerificationResult
+  }
+  class PlanWarning {
+    code : PlanWarningCode
+    message : string
+    partId? : string
+  }
+  class VerificationResult {
+    valid : boolean
+    errors : VerificationError[]
+  }
+  class VerificationError {
+    code : VerificationErrorCode
+    message : string
+    partId? : string
+  }
+  class SheetPlan {
+    stockId : string
+    stockCount : int, always 1
+    ownedUsed : int, 0 or 1
+    cost : int, 0 if owned
+    usedArea : int
+    wasteArea : int
+    layout : guillotine or strips
+    placements : SheetPlacement[]
+    cutTree : SheetCutTree
+    offcuts : Rect[], large enough only
+  }
+  class SheetPlacement {
+    partId : string
+    rect : Rect
+    rotated : boolean
+  }
+  class Rect {
+    x : int
+    y : int
+    width : int
+    height : int
+  }
+  class SheetCutTree {
+    <<union>>
+    type : cut, part or offcut
+  }
+  class CutNode {
+    type : cut
+    axis : x or y
+    at : int, distance into the region
+    kerf : int
+    before : SheetCutTree
+    after : SheetCutTree
+  }
+  class PartNode {
+    type : part
+    partId : string
+    rect : Rect
+    rotated : boolean
+  }
+  class OffcutNode {
+    type : offcut
+    rect : Rect
+  }
+  SheetResult *-- SheetPlan : plans
+  SheetResult *-- PlanWarning : warnings
+  SheetResult *-- VerificationResult : verification
+  VerificationResult *-- VerificationError : errors
+  SheetPlan *-- SheetPlacement : placements
+  SheetPlan *-- SheetCutTree : cutTree
+  SheetPlacement *-- Rect : rect
+  SheetCutTree <|-- CutNode
+  SheetCutTree <|-- PartNode
+  SheetCutTree <|-- OffcutNode
+  CutNode --> SheetCutTree : before, after

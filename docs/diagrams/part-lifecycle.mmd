@@ -1,0 +1,34 @@
+---
+title: What happens to a requested part
+---
+stateDiagram-v2
+  state "Requested" as Req
+  state "Dropped: no warning, no error" as Drop
+  state "Skipped: warning and error missing-length or missing-width" as Skip
+  state "Expanded into one piece per quantity" as Pieces
+  state "Placed on a board or sheet" as Placed
+  state "Unplaced, oversize: warning oversize" as Over
+  state "Unplaced, stock ran out: warning capacity, maybe missing-price" as Cap
+  state "Unplaced, no stock at all: warning no-stock (sheets add oversize)" as None
+  state "Passes verification" as Ok
+  state "Board cross-section unknown: warning unverified-fit, error cross-section-unverified" as Unver
+  state "Fails verification: error part-quantity-mismatch, warning invalid-plan" as Short
+  [*] --> Req
+  Req --> Drop : quantity is 0
+  Req --> Skip : a dimension is missing or 0
+  Req --> Pieces : otherwise
+  Pieces --> Placed : it fits and stock is available
+  Pieces --> None : the stock list is empty
+  Pieces --> Over : fits no stock
+  Pieces --> Cap : fits, but none left to use
+  Placed --> Ok : every piece of the part placed
+  Placed --> Unver : board stock lacks width or thickness
+  Placed --> Short : other pieces of the part left over
+  None --> Short
+  Over --> Short
+  Cap --> Short
+  Drop --> [*]
+  Skip --> [*]
+  Ok --> [*]
+  Unver --> [*]
+  Short --> [*]
