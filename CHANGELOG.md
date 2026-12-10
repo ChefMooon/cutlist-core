@@ -5,6 +5,10 @@ Format based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- Updated publishing actions and release guidance for staged approvals and the published 0.1.0 release.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

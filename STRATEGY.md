@@ -5,7 +5,7 @@
 Serves `VISION.md`. The vision decides what is allowed; this file decides what is wanted now.
 
 ## Current focus
-Publish 0.1.0: the board and sheet optimizers and verifiers are extracted into this package; finish pre-release behaviour fixes and documentation, then publish the first 0.x version to npm.
+Version 0.1.0 is published to npm; provenance publishing remains unproven until the workflow runs successfully.
 
 ## Bets
 ### Define narrow public types
@@ -18,14 +18,14 @@ Serves: "The core is plain data in, plain data out".
 Why now: the moved tests prove the extraction kept behavior, and JSON vectors keep future ports and wrappers honest.
 Done when: the existing optimizer tests pass in the library and a vector set covers board, sheet and verification-failure cases.
 
-### Publish 0.1.0
+### Publish 0.1.0 (done)
 Serves: "Small and honest".
 Why now: publishing makes the library usable by PlankPlan Studio and by the later MCP server.
 Done when: `npm pack --dry-run` lists only intended files, a first 0.x version is on npm with a README example and changelog, and provenance is used if practical.
 
 ## Not now
 - SVG renderer: valuable for agents, but v0.2 at the earliest.
-- MCP server: a separate project, held until this library is published.
+- MCP server: a separate project, held until this library is published (now complete).
 - PlankPlan Studio adopting the library: a later bet on that project.
 - Ports to other languages: the portability rules keep the door open; no port is planned.
 - Hosted endpoint: deferred until its limits are understood.
@@ -36,6 +36,6 @@ Done when: `npm pack --dry-run` lists only intended files, a first 0.x version i
 
 ## Current facts
 - The optimizers, verifiers, golden vectors and tests are implemented and committed in this repository.
-- The package has not been published to npm.
-- A tag-triggered publish workflow exists; the first release is manual (see `docs/RELEASING.md`).
-- The package name `@chefmooon/cutlist-core` returned 404 on the npm registry on 2026-12-09; npm account ownership of the scope is unconfirmed.
+- Version 0.1.0 is published to npm; ownership of the `@chefmooon` scope is confirmed.
+- A tag-triggered publish workflow exists but has never run; the first release was manual (see `docs/RELEASING.md`).
+- Workflow provenance publishing remains unproven.
