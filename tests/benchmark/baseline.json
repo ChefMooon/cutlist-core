@@ -3,14 +3,14 @@
     "id": "area-vs-count",
     "kind": "sheet",
     "placed": 5,
-    "cost": 1100,
-    "waste": 650000,
+    "cost": 1000,
+    "waste": 400000,
     "boardWaste": 0,
-    "sheetWaste": 650000,
-    "offcutCount": 4,
-    "offcutTotal": 646900,
+    "sheetWaste": 400000,
+    "offcutCount": 3,
+    "offcutTotal": 396200,
     "cutCount": 7,
-    "runMs": 0.4893999999999892,
+    "runMs": 0.6093999999999937,
     "verificationOk": true
   },
   {
@@ -24,21 +24,21 @@
     "offcutCount": 2,
     "offcutTotal": 1060450,
     "cutCount": 8,
-    "runMs": 0.41859999999999786,
+    "runMs": 0.7009999999999934,
     "verificationOk": true
   },
   {
     "id": "bookshelf",
     "kind": "board",
     "placed": 8,
-    "cost": 4000,
-    "waste": 2997,
-    "boardWaste": 2997,
+    "cost": 3640,
+    "waste": 1797,
+    "boardWaste": 1797,
     "sheetWaste": 0,
-    "offcutCount": 5,
-    "offcutTotal": 2997,
+    "offcutCount": 3,
+    "offcutTotal": 1797,
     "cutCount": 8,
-    "runMs": 1.8894999999999982,
+    "runMs": 4.028999999999996,
     "verificationOk": true
   },
   {
@@ -52,7 +52,7 @@
     "offcutCount": 3,
     "offcutTotal": 1144191260000,
     "cutCount": 8,
-    "runMs": 3.0679000000000087,
+    "runMs": 3.647199999999998,
     "verificationOk": true
   },
   {
@@ -66,7 +66,7 @@
     "offcutCount": 6,
     "offcutTotal": 3658,
     "cutCount": 16,
-    "runMs": 0.32030000000000314,
+    "runMs": 0.504099999999994,
     "verificationOk": true
   },
   {
@@ -80,7 +80,7 @@
     "offcutCount": 6,
     "offcutTotal": 2702040,
     "cutCount": 8,
-    "runMs": 0.6014999999999873,
+    "runMs": 0.559599999999989,
     "verificationOk": true
   },
   {
@@ -94,21 +94,21 @@
     "offcutCount": 18,
     "offcutTotal": 3218,
     "cutCount": 100,
-    "runMs": 15.801299999999998,
+    "runMs": 69.57399999999998,
     "verificationOk": true
   },
   {
     "id": "mix-1800",
     "kind": "board",
     "placed": 3,
-    "cost": 1800,
-    "waste": 240,
-    "boardWaste": 240,
+    "cost": 1600,
+    "waste": 239,
+    "boardWaste": 239,
     "sheetWaste": 0,
-    "offcutCount": 3,
-    "offcutTotal": 240,
+    "offcutCount": 2,
+    "offcutTotal": 239,
     "cutCount": 3,
-    "runMs": 0.17840000000001055,
+    "runMs": 0.2524999999999977,
     "verificationOk": true
   },
   {
@@ -122,7 +122,7 @@
     "offcutCount": 4,
     "offcutTotal": 1606610128150,
     "cutCount": 11,
-    "runMs": 1.5762,
+    "runMs": 2.0918000000000347,
     "verificationOk": true
   },
   {
@@ -136,7 +136,7 @@
     "offcutCount": 1,
     "offcutTotal": 1,
     "cutCount": 1,
-    "runMs": 0.05469999999999686,
+    "runMs": 0.11109999999999332,
     "verificationOk": true
   },
   {
@@ -150,7 +150,7 @@
     "offcutCount": 0,
     "offcutTotal": 0,
     "cutCount": 0,
-    "runMs": 0.15419999999994616,
+    "runMs": 0.17369999999999663,
     "verificationOk": false
   },
   {
@@ -164,7 +164,7 @@
     "offcutCount": 2,
     "offcutTotal": 781050,
     "cutCount": 7,
-    "runMs": 0.21930000000000405,
+    "runMs": 1.6133000000000095,
     "verificationOk": true
   },
   {
@@ -178,7 +178,7 @@
     "offcutCount": 8,
     "offcutTotal": 911400,
     "cutCount": 14,
-    "runMs": 0.6554000000000144,
+    "runMs": 0.8670000000000186,
     "verificationOk": true
   },
   {
@@ -192,7 +192,7 @@
     "offcutCount": 2,
     "offcutTotal": 1974850,
     "cutCount": 4,
-    "runMs": 0.10869999999999891,
+    "runMs": 0.15020000000001232,
     "verificationOk": true
   },
   {
@@ -206,7 +206,7 @@
     "offcutCount": 3,
     "offcutTotal": 300,
     "cutCount": 3,
-    "runMs": 0.694199999999995,
+    "runMs": 1.0045000000000073,
     "verificationOk": true
   },
   {
@@ -220,7 +220,7 @@
     "offcutCount": 3,
     "offcutTotal": 1638706400000,
     "cutCount": 8,
-    "runMs": 0.24309999999999832,
+    "runMs": 0.18969999999995935,
     "verificationOk": true
   }
 ]

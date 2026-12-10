@@ -131,6 +131,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and follow [AGENTS.md](AGENTS.md). Check
 - [Vision](VISION.md): what the library is and refuses.
 - [Strategy](STRATEGY.md): what is wanted now.
 - [Roadmap](docs/ROADMAP.md): planned work by version.
+- [Optimizer notes](docs/optimizer-notes.md): measurement, improvements, and lessons.
 - [Architecture](docs/ARCHITECTURE.md): the library shape and component boundaries.
 - [Diagrams](docs/diagrams/README.md): request and result shapes, and how the optimizers work.
 - [Codes](docs/CODES.md): stable warning and verification error codes and wording rules.

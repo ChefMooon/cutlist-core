@@ -19,5 +19,6 @@ Before planning or implementing a change, read `VISION.md` (and `STRATEGY.md` if
 - [STRATEGY.md](STRATEGY.md): what is wanted now; read after the vision to see if a change is in the current bets
 - [Roadmap](docs/ROADMAP.md): planned work by version; read to see which version a change belongs in
 - [README](README.md): status, install, rules, contributing
+- [Optimizer notes](docs/optimizer-notes.md): read before changing the optimizers
 - [Architecture](docs/ARCHITECTURE.md): the library shape and component boundaries; read before structural changes
 - [Changelog](CHANGELOG.md): released changes; follow its format when adding an entry
