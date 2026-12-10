@@ -14,6 +14,9 @@ Before planning or implementing a change, read `VISION.md` (and `STRATEGY.md` if
 ## Validation
 - Run the commands listed in [README.md#development](README.md#development).
 
+## Branch workflow
+- Do daily work on `dev`. Release to `main` through a pull request from `dev`, and require CI to pass before merging.
+
 ## Documentation
 - [VISION.md](VISION.md): what the library is and refuses; read before planning any change
 - [STRATEGY.md](STRATEGY.md): what is wanted now; read after the vision to see if a change is in the current bets

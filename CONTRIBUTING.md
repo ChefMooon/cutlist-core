@@ -6,6 +6,8 @@ The library is an early 0.x release. Bug reports, tested changes, and comments o
 
 ## Make a change
 
+Do daily work on `dev`. Release to `main` through a pull request from `dev`, and require CI to pass before merging.
+
 1. Discuss substantial changes in an issue first, especially changes to public types, optimization behavior or verification.
 2. Check the change against [VISION.md](VISION.md): it should help a caller get a cheaper, correctly verified cut plan, keep the API plain and small, and keep the library free of its users' concerns.
 3. Follow [AGENTS.md](AGENTS.md). Keep inputs and results plain JSON with integer measures, and add or update golden vectors when behavior changes.
