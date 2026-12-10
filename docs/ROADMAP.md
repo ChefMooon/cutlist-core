@@ -3,12 +3,6 @@
 Planned work, in order. Nothing here is a promise or has a date.
 Shipped changes are in [CHANGELOG.md](../CHANGELOG.md).
 
-## 0.1.1: Better results and release pipeline
-No API changes.
-- Add a benchmark for cost and waste, then make one round of optimizer improvements against it
-- Publish from a version tag, with provenance
-- Run typecheck, build and tests on every push and pull request
-
 ## 0.2.0 — Ready for wrappers
 
 - Ship JSON Schemas for BoardProblem, SheetProblem and ProjectProblem as package assets, with documented stable paths, a declared schema dialect and references that resolve offline from the installed package.
