@@ -8,6 +8,9 @@ Format based on Keep a Changelog.
 ### Changed
 
 - Updated publishing actions and release guidance for staged approvals and the published 0.1.0 release.
+- Board plans now try cheaper stock sizes and compatible pair merges; sheet trials are ranked by marginal cost per placed area. For each material, an improved result replaces the legacy result when it places at least as many parts and costs no more, with either placed count or cost strictly better; if both tie, waste must be lower. Cheaper or higher-placement results may have more waste. Project results separately require aggregate unplaced count, cost, board waste, and sheet waste all to be no worse, with at least one strictly better.
+- No golden vector expectations changed in this release (`vectors/board/*.json`, `vectors/sheet/*.json`, and `vectors/project/*.json` remain unchanged).
+- Added the benchmark jobs, baseline comparison, and update command, plus a push and pull request CI workflow.
 
 ## [0.1.0] - 2026-12-09
 

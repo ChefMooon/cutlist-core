@@ -13,7 +13,7 @@ flowchart TD
   G -->|boards| BS{"Any stock?"}
   BS -->|no| BN["Warn no-stock"]
   BS -->|yes| BO["Warn oversize and set those parts aside<br/>(too long after trim, or cross-section too small)"]
-  BO --> BP["Try stock orderings, first-fit longest first<br/>keep most pieces, then lowest cost, then fewest boards"]
+  BO --> BP["Try stock orderings; downgrade boards and merge pairs<br/>on top 8 orders (at most 64 boards)<br/>rank by unplaced, cost, waste length, plan count"]
   BP --> BL["If pieces are left: warn capacity,<br/>plus missing-price if unpriced stock could have fit"]
   BL --> BU["Warn unverified-fit where the board<br/>lacks width or thickness"]
   G -->|sheets| SS{"Any stock?"}

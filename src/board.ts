@@ -63,38 +63,39 @@ function permutations<T>(items: T[], limit = 720): T[][] {
   return result;
 }
 
-type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number };
+type Bin = { stock: BoardStock; pieces: Piece[] };
+type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number; bins: Bin[] };
+
+function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Selection {
+  const counts = new Map<string, number>();
+  const plans = bins.map(({ stock, pieces }) => {
+    const count = counts.get(stock.id) ?? 0;
+    counts.set(stock.id, count + 1);
+    const ownedUsed = count < (stock.ownedQuantity ?? 0) ? 1 : 0;
+    const used = usedLength(pieces, problem.kerf, problem.trim);
+    const waste = stock.length - used;
+    return { stockId: stock.id, stockCount: 1, ownedUsed, cost: ownedUsed ? 0 : (priceOf(stock, problem) ?? 0),
+      usedLength: used, wasteLength: waste,
+      offcuts: waste > 0 && waste >= (problem.minOffcut ?? 0) ? [waste] : [],
+      cuts: pieces.map(part => ({ partId: part.id, length: part.length })) };
+  });
+  return { bins, plans, unplaced, cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
+}
 
 function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): Selection {
   let remaining = [...pieces];
-  const plans: BoardPlan[] = [];
+  const result: Bin[] = [];
   for (const stock of order) {
     const unitPrice = priceOf(stock, problem);
     const purchaseAllowance = unitPrice === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER);
     const available = (stock.ownedQuantity ?? 0) + purchaseAllowance;
     const bins = pack(remaining, stock, problem.kerf, problem.trim).slice(0, available);
-    let ownedLeft = stock.ownedQuantity ?? 0;
-    for (const bin of bins) {
-      const ownedUsed = ownedLeft > 0 ? 1 : 0;
-      ownedLeft -= ownedUsed;
-      const used = usedLength(bin, problem.kerf, problem.trim);
-      const waste = stock.length - used;
-      plans.push({
-        stockId: stock.id,
-        stockCount: 1,
-        ownedUsed,
-        cost: ownedUsed ? 0 : (unitPrice ?? 0),
-        usedLength: used,
-        wasteLength: waste,
-        offcuts: waste > 0 && waste >= (problem.minOffcut ?? 0) ? [waste] : [],
-        cuts: bin.map(part => ({ partId: part.id, length: part.length })),
-      });
-    }
+    result.push(...bins.map(bin => ({ stock, pieces: bin })));
     const picked = new Set(bins.flat());
     remaining = remaining.filter(piece => !picked.has(piece));
     if (!remaining.length) break;
   }
-  return { plans, unplaced: remaining, cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
+  return materialize(result, remaining, problem);
 }
 
 function isBetter(a: Selection, b: Selection): boolean {
@@ -103,23 +104,98 @@ function isBetter(a: Selection, b: Selection): boolean {
   return a.plans.length < b.plans.length;
 }
 
-function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem): Selection {
-  let best: Selection | undefined;
-  for (const order of permutations(stocks)) {
-    const candidate = planForOrder(pieces, order, problem);
-    if (!best || isBetter(candidate, best)) {
-      best = candidate;
+function waste(selection: Selection): number {
+  return selection.plans.reduce((sum, plan) => sum + plan.wasteLength, 0);
+}
+
+function rank(a: Selection, b: Selection): number {
+  return a.unplaced.length - b.unplaced.length || a.cost - b.cost || waste(a) - waste(b) || a.plans.length - b.plans.length;
+}
+
+function canUse(stock: BoardStock, count: number, problem: BoardProblem): boolean {
+  const price = priceOf(stock, problem);
+  return count < (stock.ownedQuantity ?? 0) + (price === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER));
+}
+
+// Internal module export for regression tests; this is not re-exported from index.ts.
+export function marginal(stock: BoardStock, count: number, problem: BoardProblem): number {
+  return count < (stock.ownedQuantity ?? 0) ? 0 : priceOf(stock, problem)!;
+}
+
+function targetOptions(bins: Bin[], removed: number[], pieces: Piece[], stocks: BoardStock[], problem: BoardProblem): { stock: BoardStock; pieces: Piece[]; cost: number }[] {
+  const remaining = bins.filter((_, index) => !removed.includes(index));
+  return stocks.flatMap(stock => {
+    const count = remaining.filter(bin => bin.stock.id === stock.id).length;
+    if (!canUse(stock, count, problem)) return [];
+    const packed = pack(pieces, stock, problem.kerf, problem.trim);
+    if (packed.length !== 1 || packed[0].length !== pieces.length) return [];
+    return [{ stock, pieces: packed[0], cost: marginal(stock, count, problem) }];
+  }).sort((a, b) => a.cost - b.cost || a.stock.length - b.stock.length || compareIds(a.stock.id, b.stock.id));
+}
+
+function downgrade(selection: Selection, stocks: BoardStock[], problem: BoardProblem): Selection {
+  const bins = [...selection.bins];
+  for (let i = 0; i < bins.length; i++) {
+    const current = materialize(bins, selection.unplaced, problem);
+    const target = targetOptions(bins, [i], bins[i].pieces, stocks, problem)[0];
+    if (target) {
+      const next = [...bins];
+      next[i] = { stock: target.stock, pieces: target.pieces };
+      const candidate = materialize(next, selection.unplaced, problem);
+      if (candidate.cost < current.cost || (candidate.cost === current.cost && waste(candidate) < waste(current))) {
+        bins[i] = next[i]!;
+      }
     }
   }
-  return best!;
+  return materialize(bins, selection.unplaced, problem);
+}
+
+function mergePairs(selection: Selection, stocks: BoardStock[], problem: BoardProblem): Selection {
+  if (selection.bins.length > 64) return selection;
+  let bins = [...selection.bins];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const current = materialize(bins, selection.unplaced, problem);
+    outer: for (let i = 0; i < bins.length; i++) for (let j = i + 1; j < bins.length; j++) {
+      const target = targetOptions(bins, [i, j], [...bins[i].pieces, ...bins[j].pieces], stocks, problem)[0];
+      if (target) {
+        const next = bins.filter((_, index) => index !== j);
+        next[i] = { stock: target.stock, pieces: target.pieces };
+        if (materialize(next, selection.unplaced, problem).cost < current.cost) {
+          bins = next;
+          changed = true;
+          break outer;
+        }
+      }
+    }
+  }
+  return materialize(bins, selection.unplaced, problem);
+}
+
+function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem, mode: 'legacy' | 'best'): Selection {
+  let legacy: Selection | undefined;
+  const improved: Selection[] = [];
+  for (const order of permutations(stocks)) {
+    const candidate = planForOrder(pieces, order, problem);
+    if (!legacy || isBetter(candidate, legacy)) legacy = candidate;
+    if (mode === 'best') improved.push(downgrade(candidate, stocks, problem));
+  }
+  if (mode === 'legacy') return legacy!;
+  improved.sort(rank);
+  const candidates = improved.slice(0, 8).map(candidate => mergePairs(candidate, stocks, problem));
+  candidates.push(...improved);
+  candidates.sort(rank);
+  const best = candidates[0];
+  return best.unplaced.length <= legacy!.unplaced.length && best.cost <= legacy!.cost &&
+    (best.unplaced.length < legacy!.unplaced.length || best.cost < legacy!.cost || waste(best) < waste(legacy!)) ? best : legacy!;
 }
 
 function emptyResult(warnings: PlanWarning[], verification: BoardResult['verification']): BoardResult {
   return { plans: [], warnings, totalCost: 0, verification };
 }
 
-/** Packs board parts using deterministic first-fit decreasing and stock-mix search. Returns the parts that can be placed, ranks orderings by pieces placed, then cost, then plan count, and verification fails when any requested piece is missing. */
-export function optimizeBoards(problem: BoardProblem): BoardResult {
+export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best'): BoardResult {
   const inputErrors = validateBoardProblem(problem);
   if (inputErrors.length) {
     return emptyResult(inputErrors.map(item => ({ code: 'invalid-input', message: item.message, ...(item.partId ? { partId: item.partId } : {}) })), { valid: false, errors: inputErrors });
@@ -151,7 +227,7 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
       part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
     for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section`, partId: part.id });
     const oversizedIds = new Set(oversized.map(part => part.id));
-    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem);
+    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem, mode);
     plans = selection.plans;
     if (selection.unplaced.length > 0) {
       if (stocks.some(stock => priceOf(stock, problem) === undefined && stock.quantityLimit !== 0 &&
@@ -175,4 +251,9 @@ export function optimizeBoards(problem: BoardProblem): BoardResult {
     if (item.code !== 'cross-section-unverified' && item.code !== 'missing-length') warnings.push({ code: 'invalid-plan', message: item.message, ...(item.partId ? { partId: item.partId } : {}) });
   }
   return { plans, warnings, totalCost: plans.reduce((sum, plan) => sum + plan.cost, 0), verification };
+}
+
+/** Packs board parts using deterministic first-fit decreasing and stock-mix search. It tries cheaper single-bin downgrades and compatible pair merges, then ranks by placed pieces, cost, waste, and plan count. An improved result replaces legacy only when it places at least as many pieces, costs no more, and improves placed count, cost, or waste; otherwise the exact legacy result is kept. Every result includes independent verification, which fails when any requested piece is missing. */
+export function optimizeBoards(problem: BoardProblem): BoardResult {
+  return optimizeBoardsMode(problem, 'best');
 }

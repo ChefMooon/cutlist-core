@@ -25,3 +25,15 @@ describe('board optimizer scale', () => {
     expect(elapsedMs).toBeLessThan(2_000);
   });
 });
+
+it('plans 100 parts with five stocks in under two seconds', () => {
+  const problem: BoardProblem = {
+    parts: Array.from({ length: 100 }, (_, i) => ({ id: `part-${i}`, length: 300 + (i % 9) * 25, quantity: 1 })),
+    stock: Array.from({ length: 5 }, (_, i) => ({ id: `stock-${i}`, length: 2400 - i * 200, price: 600 + i * 75 })),
+    kerf: 1, trim: 0,
+  };
+  const start = performance.now();
+  const result = optimizeBoards(problem);
+  expect(verifyBoardPlan(problem, result.plans).valid).toBe(true);
+  expect(performance.now() - start).toBeLessThan(2000);
+});

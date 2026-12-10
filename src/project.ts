@@ -1,10 +1,10 @@
-import { optimizeBoards } from './board.js';
-import { optimizeSheets } from './sheet.js';
+import { optimizeBoardsMode } from './board.js';
+import { optimizeSheetsMode } from './sheet.js';
 import type { ProjectMaterialResult, ProjectPoolResult, ProjectProblem, ProjectResult } from './types.js';
 import { validateProjectProblem } from './validate.js';
 import { verifyProjectPools } from './verify-pools.js';
 
-export function optimizeProject(problem: ProjectProblem): ProjectResult {
+function runProject(problem: ProjectProblem, mode: 'legacy' | 'best'): ProjectResult {
   const inputErrors = validateProjectProblem(problem);
   if (inputErrors.length) {
     return {
@@ -35,7 +35,7 @@ export function optimizeProject(problem: ProjectProblem): ProjectResult {
         const { poolId: _poolId, ...pooled } = item;
         return { ...pooled, ownedQuantity: state.owned, ...(state.limit === undefined ? {} : { quantityLimit: state.limit }) };
       }) : sourceStock;
-      const result = optimizeBoards({ ...material.problem, stock });
+      const result = optimizeBoardsMode({ ...material.problem, stock }, mode);
       if (Array.isArray(sourceStock)) sourceStock.forEach(item => {
         if (item === null || typeof item !== 'object' || !('poolId' in item) || typeof item.poolId !== 'string') return;
         const pool = problem.stockPools?.find(candidate => candidate.id === item.poolId);
@@ -67,7 +67,7 @@ export function optimizeProject(problem: ProjectProblem): ProjectResult {
       const { poolId: _poolId, ...pooled } = item;
       return { ...pooled, ownedQuantity: state.owned, ...(state.limit === undefined ? {} : { quantityLimit: state.limit }) };
     }) : sourceStock;
-    const result = optimizeSheets({ ...material.problem, stock });
+    const result = optimizeSheetsMode({ ...material.problem, stock }, mode);
     if (Array.isArray(sourceStock)) sourceStock.forEach(item => {
       if (item === null || typeof item !== 'object' || !('poolId' in item) || typeof item.poolId !== 'string') return;
       const pool = problem.stockPools?.find(candidate => candidate.id === item.poolId);
@@ -110,4 +110,51 @@ export function optimizeProject(problem: ProjectProblem): ProjectResult {
     projectResult.warnings.push(...poolErrors.map(error => ({ code: 'invalid-plan' as const, message: error.message, ...(error.partId ? { partId: error.partId } : {}) })));
   }
   return projectResult;
+}
+
+function projectUnplaced(problem: ProjectProblem, result: ProjectResult): number {
+  return problem.materials.reduce((sum, material) => {
+    const planned = result.materials.find(candidate => candidate.id === material.id);
+    if (!planned) return sum;
+    const placed = new Map<string, number>();
+    if (planned.kind === 'board') {
+      for (const plan of planned.result.plans) for (const piece of plan.cuts) placed.set(piece.partId, (placed.get(piece.partId) ?? 0) + 1);
+    } else {
+      for (const plan of planned.result.plans) for (const placement of plan.placements) placed.set(placement.partId, (placed.get(placement.partId) ?? 0) + 1);
+    }
+    return sum + material.problem.parts.reduce((materialSum, part) => materialSum + Math.max(0, part.quantity - (placed.get(part.id) ?? 0)), 0);
+  }, 0);
+}
+
+function boardWaste(result: ProjectResult): number {
+  return result.materials.reduce((sum, material) => sum + (material.kind === 'board'
+    ? material.result.plans.reduce((waste, plan) => waste + plan.wasteLength, 0) : 0), 0);
+}
+
+function sheetWaste(result: ProjectResult): number {
+  return result.materials.reduce((sum, material) => sum + (material.kind === 'sheet'
+    ? material.result.plans.reduce((waste, plan) => waste + plan.wasteArea, 0) : 0), 0);
+}
+
+export function optimizeProject(problem: ProjectProblem): ProjectResult {
+  const legacy = runProject(problem, 'legacy');
+  // The comparison walks material inputs, so preserve validation failures
+  // before measuring malformed project data. Incomplete plans remain eligible.
+  if (legacy.warnings.some(warning => warning.code === 'invalid-input')) return legacy;
+  const best = runProject(problem, 'best');
+  const oldUnplaced = projectUnplaced(problem, legacy);
+  const newUnplaced = projectUnplaced(problem, best);
+  const oldBoardWaste = boardWaste(legacy);
+  const newBoardWaste = boardWaste(best);
+  const oldSheetWaste = sheetWaste(legacy);
+  const newSheetWaste = sheetWaste(best);
+  const noWorse = newUnplaced <= oldUnplaced
+    && best.totalCost <= legacy.totalCost
+    && newBoardWaste <= oldBoardWaste
+    && newSheetWaste <= oldSheetWaste;
+  const strictlyBetter = newUnplaced < oldUnplaced
+    || best.totalCost < legacy.totalCost
+    || newBoardWaste < oldBoardWaste
+    || newSheetWaste < oldSheetWaste;
+  return noWorse && strictlyBetter ? best : legacy;
 }

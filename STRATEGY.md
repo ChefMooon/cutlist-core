@@ -38,5 +38,5 @@ Done when: PlankPlan Studio runs on the library, with no dependency from the lib
 ## Current facts
 - Version 0.1.0 is published to npm and was released by hand.
 - The tag-triggered publish workflow has never run.
-- There is no workflow that runs checks on pushes or pull requests.
+- A CI workflow runs typecheck, build, and tests on pushes and pull requests with Node 22 and 24.
 - The published package does not include the test vectors.

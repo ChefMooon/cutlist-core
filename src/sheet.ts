@@ -87,7 +87,23 @@ function isValidPacked(problem: SheetProblem, stock: SheetStock, packed: Packed,
   return verifySheetPlan(candidateProblem, [candidate]).valid;
 }
 
-export function optimizeSheets(problem: SheetProblem): SheetResult {
+type Candidate = { stock: SheetStock; packed: Packed; layout: SheetPlan['layout']; count: number; price: number | undefined; marginalCost: number };
+type CandidateCompare = (a: Candidate, b: Candidate) => number;
+const legacyCompare: CandidateCompare = (a,b) => a.marginalCost/a.count-b.marginalCost/b.count||cutCount(a.packed.tree)-cutCount(b.packed.tree)||(a.layout===b.layout?0:a.layout==='strips'?-1:1)||a.stock.length*a.stock.width-b.stock.length*b.stock.width;
+const placedArea = (candidate: Candidate): bigint => candidate.packed.placements.reduce((sum, p) => sum + BigInt(p.rect.width) * BigInt(p.rect.height), 0n);
+// Kept module-local to the public package surface, but exported for precise comparator tests.
+export const areaCompare: CandidateCompare = (a,b) => {
+  const aArea = placedArea(a), bArea = placedArea(b);
+  const left = BigInt(a.marginalCost) * bArea, right = BigInt(b.marginalCost) * aArea;
+  return (left < right ? -1 : left > right ? 1 : 0)
+    || (aArea > bArea ? -1 : aArea < bArea ? 1 : 0)
+    || cutCount(a.packed.tree)-cutCount(b.packed.tree)
+    || (a.layout===b.layout?0:a.layout==='strips'?-1:1)
+    || a.stock.length*a.stock.width-b.stock.length*b.stock.width
+    || compareIds(a.stock.id,b.stock.id);
+};
+
+function runGreedy(problem: SheetProblem, compare: CandidateCompare): SheetResult {
   const validation = validateSheetProblem(problem);
   if (validation.length) return { plans: [], warnings: validation.map(e=>({code:'invalid-input',message:e.message,...(e.partId?{partId:e.partId}:{})})), totalCost:0, verification:{valid:false,errors:validation} };
   const plans: SheetPlan[]=[];const warnings:SheetResult['warnings']=[];
@@ -109,7 +125,7 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
   else {
   for(const part of usableParts)if(!stocks.some(s=>fitsSheet(part,s,problem.trim)))warnings.push({code:'oversize',message:`${part.name??part.id} does not fit available sheet stock`,partId:part.id});
   while(remaining.length){const candidates=stocks.flatMap(stock=>(problem.layout==='simplestCuts'?['strips'] as const:['guillotine','strips'] as const).map(layout=>{const packed=layout==='strips'?packStrips(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide):pack(remaining,stock,problem.kerf,problem.trim,min.shortSide,min.longSide);if(!packed||!isValidPacked(problem,stock,packed,layout))return undefined;const u=used.get(stock.id)??{owned:0,bought:0};const price=priceOf(stock);const marginalCost=u.owned<(stock.ownedQuantity??0)?0:price??Number.POSITIVE_INFINITY;return{stock,packed,layout,count:packed.placements.length,price,marginalCost};})).filter((x):x is NonNullable<typeof x>=>!!x&&(x.price!==undefined||(used.get(x.stock.id)?.owned??0)<(x.stock.ownedQuantity??0)));
-    candidates.sort((a,b)=>a.marginalCost/a.count-b.marginalCost/b.count||cutCount(a.packed.tree)-cutCount(b.packed.tree)||(a.layout===b.layout?0:a.layout==='strips'?-1:1)||a.stock.length*a.stock.width-b.stock.length*b.stock.width);
+    candidates.sort(compare);
     const selected=candidates.find(c=>{const u=used.get(c.stock.id)??{owned:0,bought:0};return u.owned+u.bought<(c.stock.ownedQuantity??0)+(c.price===undefined?0:c.stock.quantityLimit??Number.MAX_SAFE_INTEGER);});
     if(!selected){if(remaining.some(i=>stocks.some(s=>fitsSheet(i.part,s,problem.trim)))){if(stocks.some(s=>priceOf(s)===undefined&&s.quantityLimit!==0&&(used.get(s.id)?.owned??0)>=(s.ownedQuantity??0)&&remaining.some(i=>fitsSheet(i.part,s,problem.trim))))warnings.push({code:'missing-price',message:'Sheet stock requires a positive price or remaining owned quantity'});warnings.push({code:'capacity',message:'Available owned and limited sheet quantities are insufficient'});}break;}
     const u=used.get(selected.stock.id)??{owned:0,bought:0};const ownedUsed=u.owned<(selected.stock.ownedQuantity??0)?1:0;if(ownedUsed)u.owned++;else u.bought++;used.set(selected.stock.id,u);
@@ -119,4 +135,19 @@ export function optimizeSheets(problem: SheetProblem): SheetResult {
   }
   }
   const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
+}
+
+export function optimizeSheetsMode(problem: SheetProblem, mode: 'legacy' | 'best'): SheetResult {
+  const legacy = runGreedy(problem, legacyCompare);
+  if (mode === 'legacy') return legacy;
+  const best = runGreedy(problem, areaCompare);
+  const placed = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.placements.length, 0);
+  const waste = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.wasteArea, 0);
+  const oldPlaced = placed(legacy), newPlaced = placed(best);
+  return newPlaced >= oldPlaced && best.totalCost <= legacy.totalCost
+    && (newPlaced > oldPlaced || best.totalCost < legacy.totalCost || waste(best) < waste(legacy)) ? best : legacy;
+}
+
+export function optimizeSheets(problem: SheetProblem): SheetResult {
+  return optimizeSheetsMode(problem, 'best');
 }
