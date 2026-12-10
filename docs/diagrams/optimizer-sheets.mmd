@@ -1,0 +1,15 @@
+---
+title: Optimizer pipeline — sheets
+---
+flowchart TD
+ A[Usable sheet pieces] --> B{Any stock?}
+ B -->|no| C[Warn no-stock]
+ B -->|yes| D["Warn oversize for parts<br/>that fit no sheet"]
+ D --> E["Run legacy greedy selection:<br/>marginal cost per placed piece"]
+ E --> F["Run area greedy selection:<br/>marginal cost per placed area<br/>see sheet buying loop"]
+ F --> G{"Area result places at least<br/>as many, costs no more, and<br/>improves pieces, cost or waste?"}
+ G -->|yes| H[Use area result]
+ G -->|no| I[Keep exact legacy result]
+ H --> J[Return to overview verification]
+ I --> J
+ C --> J

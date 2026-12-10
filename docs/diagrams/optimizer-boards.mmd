@@ -1,0 +1,23 @@
+---
+title: Optimizer pipeline — boards
+---
+flowchart TD
+ A[Usable board pieces] --> B{Any stock?}
+ B -->|no| C[Warn no-stock]
+ B -->|yes| D["Warn oversize; set aside<br/>too long after trim or<br/>section too small"]
+ D --> E["Try stock orderings<br/>first-fit longest first"]
+ E --> F["Downgrade each board if cheaper<br/>or same cost with less waste"]
+ F --> G["Rank: unplaced, cost,<br/>waste length, plan count"]
+ G --> H["Top 8: merge pairs if cheaper<br/>(skip above 64 boards)"]
+ H --> I["Rank all candidates again"]
+ I --> J{"At least as many pieces,<br/>no greater cost, and better<br/>pieces, cost or waste?"}
+ J -->|yes| K[Use improved result]
+ J -->|no| L[Keep exact legacy result]
+ K --> M{Pieces left?}
+ L --> M
+ M -->|yes| N["Warn capacity; also missing-price<br/>if eligible unpriced stock fits"]
+ M -->|no| O[Check placed parts]
+ N --> O
+ O --> P["Warn unverified-fit for required<br/>but unknown stock section"]
+ C --> Q[Return to overview verification]
+ P --> Q

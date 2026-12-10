@@ -1,0 +1,20 @@
+---
+title: Part lifecycle — placement and verification
+---
+flowchart TD
+ A[Expanded pieces] --> B{Stock list empty?}
+ B -->|yes| C["Unplaced piece<br/>Warning: no-stock"]
+ B -->|no| D{"Could this piece<br/>fit any stock?"}
+ D -->|no| E["Unplaced piece<br/>Warning: oversize"]
+ D -->|yes| F{Piece placed?}
+ F -->|no| G["Unplaced piece<br/>Warning: capacity<br/>May add missing-price"]
+ F -->|yes| P[Placed piece]
+ P --> Q{"Part requires a section<br/>and chosen board lacks<br/>width or thickness?"}
+ Q -->|yes| K["Warning: unverified-fit<br/>Fit verification error<br/>cross-section-unverified"]
+ Q -->|no| H{"Placed count matches<br/>quantity for this part?"}
+ K -->|counts as placed| H
+ C --> H
+ E --> H
+ G --> H
+ H -->|no| I["Quantity error<br/>part-quantity-mismatch<br/>Warning: invalid-plan"]
+ H -->|yes| J["Quantity check passes<br/>Any fit error still applies"]

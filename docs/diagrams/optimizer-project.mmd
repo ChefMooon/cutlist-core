@@ -1,0 +1,16 @@
+---
+title: Project optimizer — comparing complete runs
+---
+flowchart TD
+ A[Project request] --> B[Run legacy project in material order]
+ B --> C{Invalid input?}
+ C -->|yes| D[Return validation failure]
+ C -->|no| E[Run improved project in material order]
+ E --> F["Each run independently draws down<br/>shared pools and verifies results"]
+ F --> G{"Improved run no worse in<br/>unplaced, cost, board waste<br/>and sheet waste?"}
+ G -->|no| H[Keep exact legacy result]
+ G -->|yes| I{Strictly better in any<br/>of those four measures?}
+ I -->|yes| J[Use improved result]
+ I -->|no| H
+ H --> K[Return complete project result]
+ J --> K

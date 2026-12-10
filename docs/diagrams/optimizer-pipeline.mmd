@@ -1,32 +1,17 @@
 ---
-title: Optimizer pipeline - blue is boards only, orange is sheets only
+title: Optimizer pipeline — overview
 ---
 flowchart TD
-  A["Request"] --> B{"Input valid?"}
-  B -->|no| X["Return no plans<br/>invalid-input warnings, valid = false"]
-  B -->|yes| C["Drop parts with quantity 0"]
-  C --> D["Skip parts missing a dimension, with a warning each<br/>boards: length. sheets: length or width"]
-  D --> E["Expand each part into one piece per quantity"]
-  E --> F{"Any pieces?"}
-  F -->|no| V
-  F -->|yes| G{"Which optimizer?"}
-  G -->|boards| BS{"Any stock?"}
-  BS -->|no| BN["Warn no-stock"]
-  BS -->|yes| BO["Warn oversize and set those parts aside<br/>(too long after trim, or cross-section too small)"]
-  BO --> BP["Try stock orderings; downgrade boards and merge pairs<br/>on top 8 orders (at most 64 boards)<br/>rank by unplaced, cost, waste length, plan count"]
-  BP --> BL["If pieces are left: warn capacity,<br/>plus missing-price if unpriced stock could have fit"]
-  BL --> BU["Warn unverified-fit where the board<br/>lacks width or thickness"]
-  G -->|sheets| SS{"Any stock?"}
-  SS -->|no| SN["Warn no-stock"]
-  SS -->|yes| SO["Warn oversize for parts that fit no sheet"]
-  SO --> SP["Buy one sheet at a time<br/>(see the sheet buying loop)"]
-  SP --> SL["If a piece that fits some sheet is left: warn capacity,<br/>plus missing-price if unpriced stock could have fit"]
-  BN --> V["Verify the plans independently"]
-  BU --> V
-  SL --> V
-  SN --> V
-  V --> W["Add an invalid-plan warning per verification error<br/>except missing dimensions<br/>(boards also leave out unverified cross-section)"]
-  W --> R["Return plans (may be partial), warnings,<br/>total cost and verification"]
-  class BS,BN,BO,BP,BL,BU blue
-  class SS,SN,SO,SP,SL orange
-  class X pink
+ A[Request] --> B{Input valid?}
+ B -->|no| X["Return no plans<br/>invalid-input warnings<br/>verification invalid"]
+ B -->|yes| C[Drop quantity zero]
+ C --> D["Skip missing dimensions<br/>with warnings"]
+ D --> E[Expand quantity to pieces]
+ E --> F{Any pieces?}
+ F -->|no| V[Verify plans independently]
+ F -->|boards| G[See boards pipeline]
+ F -->|sheets| H[See sheets pipeline]
+ G --> V
+ H --> V
+ V --> W["invalid-plan per error<br/>except missing dimensions<br/>or board unverified fit"]
+ W --> R["Return plans, warnings,<br/>cost and verification"]

@@ -1,34 +1,11 @@
 ---
-title: What happens to a requested part
+title: Part lifecycle — intake
 ---
-stateDiagram-v2
-  state "Requested" as Req
-  state "Dropped: no warning, no error" as Drop
-  state "Skipped: warning and error missing-length or missing-width" as Skip
-  state "Expanded into one piece per quantity" as Pieces
-  state "Placed on a board or sheet" as Placed
-  state "Unplaced, oversize: warning oversize" as Over
-  state "Unplaced, stock ran out: warning capacity, maybe missing-price" as Cap
-  state "Passes verification" as Ok
-  state "Board cross-section unknown: warning unverified-fit, error cross-section-unverified" as Unver
-  state "Fails verification: error part-quantity-mismatch, warning invalid-plan" as Short
-  state "Unplaced, no stock at all: warning no-stock" as None
-  [*] --> Req
-  Req --> Drop : quantity is 0
-  Req --> Skip : a dimension is missing or 0
-  Req --> Pieces : otherwise
-  Pieces --> Placed : it fits and stock is available
-  Pieces --> None : the stock list is empty
-  Pieces --> Over : fits no stock
-  Pieces --> Cap : fits, but none left to use
-  Placed --> Ok : every piece of the part placed
-  Placed --> Unver : board stock lacks width or thickness
-  Placed --> Short : other pieces of the part left over
-  Over --> Short
-  Cap --> Short
-  None --> Short
-  Drop --> [*]
-  Skip --> [*]
-  Ok --> [*]
-  Unver --> [*]
-  Short --> [*]
+flowchart TD
+ A[Requested part] --> B{Quantity zero?}
+ B -->|yes| C["Dropped: no warning<br/>and no error"]
+ B -->|no| D{Required dimensions usable?}
+ D -->|no| E["Skipped: warning and error<br/>missing-length or missing-width"]
+ D -->|yes| F["Expand into one piece<br/>per quantity"]
+ F --> G["Expanded pieces<br/>See placement<br/>and verification"]
+ E --> H["Boards: length<br/>Sheets: length and width"]
