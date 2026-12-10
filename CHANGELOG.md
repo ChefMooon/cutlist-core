@@ -8,7 +8,6 @@ Format based on Keep a Changelog.
 ### Changed
 
 - Documented the dev-to-main pull request release flow after 0.1.1.
-
 - Documented optimizer measurement, improvements, and regression lessons.
 - Updated publishing actions and release guidance for staged approvals and the published 0.1.0 release.
 - Board plans now try cheaper stock sizes and compatible pair merges; sheet trials are ranked by marginal cost per placed area. For each material, an improved result replaces the legacy result when it places at least as many parts and costs no more, with either placed count or cost strictly better; if both tie, waste must be lower. Cheaper or higher-placement results may have more waste. Project results separately require aggregate unplaced count, cost, board waste, and sheet waste all to be no worse, with at least one strictly better.
@@ -36,8 +35,6 @@ Format based on Keep a Changelog.
 - Tag-triggered npm provenance publishing workflow (`.github/workflows/publish.yml`).
 
 ### Changed
-
-- Documented the dev-to-main pull request release flow after 0.1.1.
 
 - `optimizeBoards` returns partial plans when a part is oversize or stock runs out, instead of no plans; orderings are ranked by pieces placed, then cost, then fewer plans. `totalCost` and shared pool usage include these partial plans, and verification still fails.
 - Parts missing a usable width or length are skipped with per-part `missing-width` / `missing-length` diagnostics while remaining parts are optimized; the embedded verification remains failed when requested parts were skipped.
