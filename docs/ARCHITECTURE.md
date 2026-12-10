@@ -1,6 +1,6 @@
 # cutlist-core Architecture
 
-**Status: pre-release (`v0.1.0` implemented, not yet published to npm).** The library code, independent verifiers, output formatters, unit helpers, golden vectors, and build/test tooling are extracted and implemented in this repository. The package has not yet been published to npm.
+**Status: early 0.x release (`0.1.0` published to npm).** The library code, independent verifiers, output formatters, unit helpers, golden vectors, and build/test tooling are extracted and implemented in this repository. Version 0.1.0 was released by hand, without a version tag.
 
 ## 1. Shape
 
@@ -43,5 +43,5 @@ See the [diagrams](diagrams/README.md) for data shapes, call flow and optimizer 
 
 ## 5. Known gaps
 
-- Package has not yet been tagged or published to npm as `v0.1.0`.
-- Optional adoption by PlankPlan Studio (replacing its embedded cutlist logic with `@chefmooon/cutlist-core`) has not yet been performed.
+- The tag-triggered publish workflow has never run, so no release has been published with provenance.
+- Adoption by PlankPlan Studio (replacing its embedded cutlist logic with `@chefmooon/cutlist-core`) is under way and not yet complete. Version 0.2.0 waits until PlankPlan Studio runs on the library.

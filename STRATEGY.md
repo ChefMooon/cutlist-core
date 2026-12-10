@@ -1,41 +1,42 @@
 # cutlist-core Strategy
 
-<!-- strategy: author-approved 2026-12-09 -->
+<!-- strategy: author-approved 2026-12-10 -->
 
 Serves `VISION.md`. The vision decides what is allowed; this file decides what is wanted now.
+Version order is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Current focus
-Version 0.1.0 is published to npm; provenance publishing remains unproven until the workflow runs successfully.
+Version 0.1.1: get better cut plans, prove it with a benchmark, and release through the tag workflow.
 
 ## Bets
-### Define narrow public types
-Serves: "The library depends on nothing from its users".
-Why now: the optimizer currently imports an application model that pulls in the 3D design schema and persistence code.
-Done when: the library builds and passes its tests with no import from PlankPlan Studio.
+### Measure, then improve the optimizers
+Serves: "A plan is only returned with its verification".
+Why now: board optimization is a heuristic search, and nothing yet measures how good its cost and waste are.
+Done when: a benchmark records cost and waste, one round of improvements beats the baseline, and every plan still passes verification.
 
-### Move the tests and add golden vectors
-Serves: "The core is plain data in, plain data out".
-Why now: the moved tests prove the extraction kept behavior, and JSON vectors keep future ports and wrappers honest.
-Done when: the existing optimizer tests pass in the library and a vector set covers board, sheet and verification-failure cases.
-
-### Publish 0.1.0 (done)
+### Prove the release pipeline
 Serves: "Small and honest".
-Why now: publishing makes the library usable by PlankPlan Studio and by the later MCP server.
-Done when: `npm pack --dry-run` lists only intended files, a first 0.x version is on npm with a README example and changelog, and provenance is used if practical.
+Why now: 0.1.0 was published by hand and the publish workflow has never run.
+Done when: 0.1.1 is on npm from a version tag with provenance, and checks run on every push and pull request.
+
+### Support PlankPlan Studio's adoption
+Serves: "The library depends on nothing from its users".
+Why now: the app is moving onto the published package, which will show gaps in the API.
+Done when: PlankPlan Studio runs on the library, with no dependency from the library back to the app.
 
 ## Not now
-- SVG renderer: valuable for agents, but v0.2 at the earliest.
-- MCP server: a separate project, held until this library is published (now complete).
-- PlankPlan Studio adopting the library: a later bet on that project.
-- Ports to other languages: the portability rules keep the door open; no port is planned.
-- Hosted endpoint: deferred until its limits are understood.
+- Test vectors and input schemas in the package: planned for 0.2.0.
+- SVG renderer: assess feasibility for 0.3.0 or 0.4.0.
+- MCP server and CLI: separate projects that use the library.
+- Ports to other languages and a hosted endpoint: no plans.
 
 ## Change triggers
-- The app cannot map its project data to the narrow types without loss: revisit the type design before publishing.
+- Adoption finds a gap that blocks PlankPlan Studio: fix it before more optimizer work.
+- The improvement round shows no meaningful gain: ship the benchmark and release anyway.
 - Provenance publishing proves impractical: publish manually and record the limit.
 
 ## Current facts
-- The optimizers, verifiers, golden vectors and tests are implemented and committed in this repository.
-- Version 0.1.0 is published to npm; ownership of the `@chefmooon` scope is confirmed.
-- A tag-triggered publish workflow exists but has never run; the first release was manual (see `docs/RELEASING.md`).
-- Workflow provenance publishing remains unproven.
+- Version 0.1.0 is published to npm and was released by hand.
+- The tag-triggered publish workflow has never run.
+- There is no workflow that runs checks on pushes or pull requests.
+- The published package does not include the test vectors.
