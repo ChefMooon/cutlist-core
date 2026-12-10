@@ -17,7 +17,7 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md", "docs/CODES.md"],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
