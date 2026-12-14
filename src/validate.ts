@@ -1,7 +1,10 @@
+import { safeProduct } from './exact.js';
 import type { VerificationError } from './types.js';
+import { boardFootPriceExact } from './units.js';
 
 type UnknownRecord = Record<string, unknown>;
-type Check = (value: unknown, path: string) => void;
+type AddError = (message: string) => void;
+type Check = (value: unknown, path: string, add: AddError) => void;
 const MAX_PART_QUANTITY = 10_000;
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -18,14 +21,18 @@ function safeInteger(value: unknown, minimum: number, maximum?: number): value i
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && (maximum === undefined || value <= maximum);
 }
 
+function itemLabel(item: UnknownRecord): string {
+  return typeof item.name === 'string' ? item.name : (item.id as string);
+}
+
 function runValidation(value: unknown, checks: Check[]): VerificationError[] {
   const errors: VerificationError[] = [];
-  const add = (message: string): void => {
+  const add: AddError = (message: string): void => {
     errors.push({ code: 'invalid-input', message });
   };
   for (const check of checks) {
     try {
-      check(value, 'problem');
+      check(value, 'problem', add);
     } catch (error) {
       add(error instanceof Error ? error.message : 'Invalid input');
     }
@@ -83,7 +90,7 @@ function expectUniqueIds(items: unknown[], path: string): void {
   });
 }
 
-function validateBoard(value: unknown): void {
+function validateBoard(value: unknown, _path: string, add: AddError): void {
   expectObject(value, 'problem');
   expectInt(value.kerf, 'problem.kerf', 0);
   expectInt(value.trim, 'problem.trim', 0);
@@ -122,9 +129,26 @@ function validateBoard(value: unknown): void {
       throw new Error(`${path} board-foot pricing requires width, thickness, and problem.unitsPerInch`);
     }
   });
+  for (const stock of value.stock) {
+    if (!isRecord(stock)) continue;
+    if (stock.priceBasis === 'board-foot' && typeof stock.price === 'number' && stock.price > 0) {
+      const exactPrice = boardFootPriceExact(
+        {
+          length: stock.length as number,
+          width: stock.width as number,
+          thickness: stock.thickness as number,
+          price: stock.price,
+        },
+        value.unitsPerInch as number,
+      );
+      if (exactPrice === undefined) {
+        add(`Price is not representable: ${itemLabel(stock)}`);
+      }
+    }
+  }
 }
 
-function validateSheet(value: unknown): void {
+function validateSheet(value: unknown, _path: string, add: AddError): void {
   expectObject(value, 'problem');
   expectInt(value.kerf, 'problem.kerf', 0);
   expectInt(value.trim, 'problem.trim', 0);
@@ -162,6 +186,24 @@ function validateSheet(value: unknown): void {
     expectOptionalInt(stock, 'quantityLimit', path, 0);
     if (stock.poolId !== undefined && !validId(stock.poolId)) throw new Error(`${path}.poolId must be a non-empty string`);
   });
+  for (const stock of value.stock) {
+    if (!isRecord(stock)) continue;
+    if (safeProduct(stock.width as number, stock.length as number) === undefined) {
+      add(`Area is not a safe integer: ${itemLabel(stock)}`);
+    }
+  }
+  for (const part of value.parts) {
+    if (!isRecord(part)) continue;
+    if (
+      typeof part.width === 'number' &&
+      typeof part.length === 'number' &&
+      part.width > 0 &&
+      part.length > 0 &&
+      safeProduct(part.width, part.length) === undefined
+    ) {
+      add(`Area is not a safe integer: ${itemLabel(part)}`);
+    }
+  }
 }
 
 export function validateBoardProblem(problem: unknown): VerificationError[] {

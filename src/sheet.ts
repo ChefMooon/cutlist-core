@@ -5,9 +5,19 @@ import { verifySheetPlan } from './verify-sheet.js';
 type Item = { part: SheetPart; index: number };
 type Open = { rect: Rect; tree: SheetCutTree };
 type Packed = { tree: SheetCutTree; placements: SheetPlan['placements']; offcuts: Rect[] };
-const area = (r: Rect): number => r.width * r.height;
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const priceOf = (stock: SheetStock): number | undefined => stock.price !== undefined && stock.price > 0 ? stock.price : undefined;
 const cutCount = (t: SheetCutTree): number => t.type === 'cut' ? 1 + cutCount(t.before) + cutCount(t.after) : 0;
+
+function computeSheetAreas(placements: SheetPlan['placements'], stock: SheetStock): { usedArea: number; wasteArea: number } | undefined {
+  const usedAreaBig = placements.reduce((sum, p) => sum + BigInt(p.rect.width) * BigInt(p.rect.height), 0n);
+  const stockAreaBig = BigInt(stock.width) * BigInt(stock.length);
+  const wasteAreaBig = stockAreaBig - usedAreaBig;
+  if (usedAreaBig > MAX_SAFE_BIGINT || stockAreaBig > MAX_SAFE_BIGINT || wasteAreaBig < 0n || wasteAreaBig > MAX_SAFE_BIGINT) {
+    return undefined;
+  }
+  return { usedArea: Number(usedAreaBig), wasteArea: Number(wasteAreaBig) };
+}
 function replaceTree(root: SheetCutTree, target: SheetCutTree, replacement: SheetCutTree): SheetCutTree {
   if (root === target) return replacement;
   if (root.type !== 'cut') return root;
@@ -43,7 +53,7 @@ function pack(items: Item[], stock: SheetStock, kerf: number, trim: number, minS
     opens.push(...choice.result.opens); placements.push({ partId: item.part.id, rect: choice.result.rect, rotated: choice.result.rotated });
   }
   if (!placements.length) return;
-  return { tree, placements, offcuts: opens.map(o => o.rect).filter(r => area(r) > 0 && Math.min(r.width, r.height) >= minShort && Math.max(r.width, r.height) >= minLong) };
+  return { tree, placements, offcuts: opens.map(o => o.rect).filter(r => r.width > 0 && r.height > 0 && Math.min(r.width, r.height) >= minShort && Math.max(r.width, r.height) >= minLong) };
 }
 function packStrips(items: Item[], stock: SheetStock, kerf: number, trim: number, minShort: number, minLong: number): Packed | undefined {
   const usableWidth = stock.width - 2 * trim, usableLength = stock.length - 2 * trim;
@@ -62,7 +72,7 @@ function packStrips(items: Item[], stock: SheetStock, kerf: number, trim: number
   const buildStrip=(strip:Strip,x:number,y:number,width:number,height:number):SheetCutTree=>{
     const cross=(i:number,cy:number,remaining:number):SheetCutTree=>{if(i>=strip.items.length){const rect={x,y:cy,width,height:remaining};offcuts.push(rect);return{type:'offcut',rect};}const c=strip.items[i]!,rect={x,y:cy,width,height:c.length};placements.push({partId:c.item.part.id,rect,rotated:c.rotated});const part:SheetCutTree={type:'part',partId:c.item.part.id,rect,rotated:c.rotated};const rest=remaining-c.length-kerf;if(remaining<=c.length)return part;if(rest<=0){const edge={x,y:cy+c.length+kerf,width,height:0};return{type:'cut',axis:'y',at:c.length,kerf,before:part,after:{type:'offcut',rect:edge}};}return{type:'cut',axis:'y',at:c.length,kerf,before:part,after:cross(i+1,cy+c.length+kerf,rest)};};return cross(0,y,height);};
   const rips=(i:number,x:number,remaining:number):SheetCutTree=>{if(i>=strips.length){const rect={x,y:trim,width:remaining,height:usableLength};offcuts.push(rect);return{type:'offcut',rect};}const s=strips[i]!,before=buildStrip(s,x,trim,s.width,usableLength);if(remaining<=s.width)return before;const rest=remaining-s.width-kerf;if(rest<=0){const rect={x:x+s.width+kerf,y:trim,width:0,height:usableLength};return{type:'cut',axis:'x',at:s.width,kerf,before,after:{type:'offcut',rect}};}return{type:'cut',axis:'x',at:s.width,kerf,before,after:rips(i+1,x+s.width+kerf,rest)};};
-  const tree=rips(0,trim,usableWidth);return{tree,placements,offcuts:offcuts.filter(r=>area(r)>0&&Math.min(r.width,r.height)>=minShort&&Math.max(r.width,r.height)>=minLong)};
+  const tree=rips(0,trim,usableWidth);return{tree,placements,offcuts:offcuts.filter(r=>r.width>0&&r.height>0&&Math.min(r.width,r.height)>=minShort&&Math.max(r.width,r.height)>=minLong)};
 }
 
 function fitsSheet(part: SheetPart, stock: SheetStock, trim: number): boolean {
@@ -78,10 +88,11 @@ function isValidPacked(problem: SheetProblem, stock: SheetStock, packed: Packed,
     return quantity ? [{ ...part, quantity }] : [];
   });
   const candidateProblem = { ...problem, parts, stock: [{ ...stock, ownedQuantity: Math.max(stock.ownedQuantity ?? 0, 1) }] };
-  const usedArea = packed.placements.reduce((sum, placement) => sum + area(placement.rect), 0);
+  const areas = computeSheetAreas(packed.placements, stock);
+  if (!areas) return false;
   const candidate: SheetPlan = {
-    stockId: stock.id, stockCount: 1, ownedUsed: 1, cost: 0, usedArea,
-    wasteArea: stock.width * stock.length - usedArea, layout,
+    stockId: stock.id, stockCount: 1, ownedUsed: 1, cost: 0, usedArea: areas.usedArea,
+    wasteArea: areas.wasteArea, layout,
     placements: packed.placements, cutTree: packed.tree, offcuts: packed.offcuts,
   };
   return verifySheetPlan(candidateProblem, [candidate]).valid;
@@ -131,7 +142,7 @@ function runGreedy(problem: SheetProblem, compare: CandidateCompare): SheetResul
     const u=used.get(selected.stock.id)??{owned:0,bought:0};const ownedUsed=u.owned<(selected.stock.ownedQuantity??0)?1:0;if(ownedUsed)u.owned++;else u.bought++;used.set(selected.stock.id,u);
     const placedCounts=new Map<string,number>();for(const p of selected.packed.placements)placedCounts.set(p.partId,(placedCounts.get(p.partId)??0)+1);
     remaining=remaining.filter(i=>{const count=placedCounts.get(i.part.id)??0;if(!count)return true;placedCounts.set(i.part.id,count-1);return false;});
-    const usedArea=selected.packed.placements.reduce((s,p)=>s+area(p.rect),0);plans.push({stockId:selected.stock.id,stockCount:1,ownedUsed,cost:(selected.price??0)*(1-ownedUsed),usedArea,wasteArea:selected.stock.width*selected.stock.length-usedArea,layout:selected.layout,placements:selected.packed.placements,cutTree:selected.packed.tree,offcuts:selected.packed.offcuts});
+    const areas=computeSheetAreas(selected.packed.placements,selected.stock);if(!areas)throw new RangeError('Sheet area is not a safe integer');plans.push({stockId:selected.stock.id,stockCount:1,ownedUsed,cost:(selected.price??0)*(1-ownedUsed),usedArea:areas.usedArea,wasteArea:areas.wasteArea,layout:selected.layout,placements:selected.packed.placements,cutTree:selected.packed.tree,offcuts:selected.packed.offcuts});
   }
   }
   const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
@@ -142,7 +153,7 @@ export function optimizeSheetsMode(problem: SheetProblem, mode: 'legacy' | 'best
   if (mode === 'legacy') return legacy;
   const best = runGreedy(problem, areaCompare);
   const placed = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.placements.length, 0);
-  const waste = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.wasteArea, 0);
+  const waste = (result: SheetResult): bigint => result.plans.reduce((sum, plan) => sum + BigInt(plan.wasteArea), 0n);
   const oldPlaced = placed(legacy), newPlaced = placed(best);
   return newPlaced >= oldPlaced && best.totalCost <= legacy.totalCost
     && (newPlaced > oldPlaced || best.totalCost < legacy.totalCost || waste(best) < waste(legacy)) ? best : legacy;

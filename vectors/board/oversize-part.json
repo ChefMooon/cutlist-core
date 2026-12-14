@@ -49,7 +49,7 @@
       },
       {
         "code": "invalid-plan",
-        "message": "Part quantity mismatch: long-beam",
+        "message": "Part quantity mismatch: Oversize Beam",
         "partId": "long-beam"
       }
     ],
@@ -59,7 +59,7 @@
       "errors": [
         {
           "code": "part-quantity-mismatch",
-          "message": "Part quantity mismatch: long-beam",
+          "message": "Part quantity mismatch: Oversize Beam",
           "partId": "long-beam"
         }
       ]

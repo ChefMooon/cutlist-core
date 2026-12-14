@@ -10,6 +10,12 @@ Format based on Keep a Changelog.
 - Publishing now rejects tags whose commits are not contained in main.
 - Documented the dev-to-main pull request release flow after 0.1.1.
 
+### Fixed
+
+- Exact rational half-tie rounding in board-foot pricing (`boardFootPrice`).
+- Unrepresentable board-foot prices, unsafe sheet/part areas, and non-safe-integer costs/totals now fail validation or verification.
+- `part-quantity-mismatch` messages now use `part.name ?? part.id`.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed

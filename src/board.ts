@@ -1,5 +1,5 @@
 import type { BoardPart, BoardPlan, BoardProblem, BoardResult, BoardStock, PlanWarning } from './types.js';
-import { boardFootPrice } from './units.js';
+import { boardFootPriceExact } from './units.js';
 import { compareIds, validateBoardProblem } from './validate.js';
 import { verifyBoardPlan } from './verify-board.js';
 
@@ -8,7 +8,7 @@ type Piece = { id: string; length: number; crossSection?: { width: number; thick
 function priceOf(stock: BoardStock, problem: BoardProblem): number | undefined {
   if (stock.price === undefined || stock.price <= 0) return undefined;
   if (stock.priceBasis === 'board-foot') {
-    return boardFootPrice({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
+    return boardFootPriceExact({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
   }
   return stock.price;
 }

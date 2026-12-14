@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { optimizeSheets } from '../src/sheet.js';
+import { validateSheetProblem } from '../src/validate.js';
 import { verifySheetPlan } from '../src/verify-sheet.js';
 import type { SheetPlan, SheetProblem } from '../src/types.js';
 import { naiveSheetCost } from './helpers/sheet-baselines.js';
@@ -189,7 +190,7 @@ describe('sheet behavior fixes', () => {
     expect(result.plans).toEqual(optimizeSheets(base.input).plans);
     expect(result.plans[0]!.layout).toBe('guillotine');
     expect(result.totalCost).toBe(6500);
-    expect(result.verification).toEqual({ valid: false, errors: [{ code: 'part-quantity-mismatch', message: 'Part quantity mismatch: oversize', partId: 'oversize' }] });
+    expect(result.verification).toEqual({ valid: false, errors: [{ code: 'part-quantity-mismatch', message: 'Part quantity mismatch: Oversize Panel', partId: 'oversize' }] });
   });
 
   it('emits missing-price only for purchasable fitting unpriced stock', () => {
@@ -232,5 +233,135 @@ describe('sheet behavior fixes', () => {
     ] }).warnings.map(w => w.code);
     expect(run(true)).not.toContain('missing-price');
     expect(run(false)).toContain('missing-price');
+  });
+
+  it('rejects a sheet whose area exceeds the safe integer range', () => {
+    const oversizeArea: SheetProblem = {
+      parts: [{ id: 'p1', name: 'Huge Part', length: 100_000_001, width: 100_000_001, quantity: 1 }],
+      stock: [{ id: 's1', name: 'Huge Sheet', length: 100_000_001, width: 100_000_001, price: 100 }],
+      kerf: 0,
+      trim: 0,
+    };
+    const result = optimizeSheets(oversizeArea);
+    expect(result.plans).toEqual([]);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toEqual([
+      { code: 'invalid-input', message: 'Area is not a safe integer: Huge Sheet' },
+      { code: 'invalid-input', message: 'Area is not a safe integer: Huge Part' },
+    ]);
+    expect(result.warnings.map(w => w.code)).toEqual(['invalid-input', 'invalid-input']);
+
+    const partOverflowOnly: SheetProblem = {
+      parts: [{ id: 'big-part', length: 100_000_001, width: 100_000_001, quantity: 1 }],
+      stock: [{ id: 'small-sheet', length: 100, width: 100, price: 100 }],
+      kerf: 0,
+      trim: 0,
+    };
+    const partResult = optimizeSheets(partOverflowOnly);
+    expect(partResult.plans).toEqual([]);
+    expect(partResult.verification).toEqual({
+      valid: false,
+      errors: [{ code: 'invalid-input', message: 'Area is not a safe integer: big-part' }],
+    });
+
+    expect(
+      validateSheetProblem({
+        ...partOverflowOnly,
+        parts: [{ id: 'missing-w', length: 100_000_001, width: 0, quantity: 1 }],
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts a sheet at the largest safe-area size', () => {
+    const maxSquareSide = 94_906_265;
+    const safeSquare: SheetProblem = {
+      parts: [{ id: 'p', length: maxSquareSide, width: maxSquareSide, quantity: 1 }],
+      stock: [{ id: 's', length: maxSquareSide, width: maxSquareSide, price: 100 }],
+      kerf: 0,
+      trim: 0,
+    };
+    const squareResult = optimizeSheets(safeSquare);
+    expect(squareResult.verification).toEqual({ valid: true, errors: [] });
+    expect(squareResult.plans).toHaveLength(1);
+    expect(squareResult.plans[0]!.usedArea).toBe(maxSquareSide * maxSquareSide);
+
+    const maxStrip: SheetProblem = {
+      parts: [{ id: 'p', length: Number.MAX_SAFE_INTEGER, width: 1, quantity: 1 }],
+      stock: [{ id: 's', length: Number.MAX_SAFE_INTEGER, width: 1, price: 100 }],
+      kerf: 0,
+      trim: 0,
+    };
+    const stripResult = optimizeSheets(maxStrip);
+    expect(stripResult.verification).toEqual({ valid: true, errors: [] });
+    expect(stripResult.plans).toHaveLength(1);
+    expect(stripResult.plans[0]!.usedArea).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('fails verification when total sheet cost exceeds safe integer range', () => {
+    const unitPrice = 3_002_399_751_580_331;
+    const largeTotal: SheetProblem = {
+      parts: [{ id: 'p', length: 100, width: 100, quantity: 3 }],
+      stock: [{ id: 's', name: 'Pricey Sheet', length: 100, width: 100, price: unitPrice }],
+      kerf: 0,
+      trim: 0,
+    };
+    const result = optimizeSheets(largeTotal);
+    expect(result.plans).toHaveLength(3);
+    expect(result.totalCost).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toEqual([
+      { code: 'cost-mismatch', message: 'Total cost is not a safe integer' },
+    ]);
+    expect(result.warnings).toEqual([
+      { code: 'invalid-plan', message: 'Total cost is not a safe integer' },
+    ]);
+  });
+
+  it('reports area-totals-mismatch independently when verifySheetPlan receives a side-100000001 plan', () => {
+    const side = 100_000_001;
+    const oversizeArea: SheetProblem = {
+      parts: [{ id: 'p', name: 'Huge Part', length: side, width: side, quantity: 1 }],
+      stock: [{ id: 's', name: 'Huge Sheet', length: side, width: side, price: 100 }],
+      kerf: 0,
+      trim: 0,
+    };
+    const rect = { x: 0, y: 0, width: side, height: side };
+    const handBuilt: SheetPlan = {
+      stockId: 's',
+      stockCount: 1,
+      ownedUsed: 0,
+      cost: 100,
+      usedArea: side * side,
+      wasteArea: 0,
+      layout: 'guillotine',
+      placements: [{ partId: 'p', rect, rotated: false }],
+      cutTree: { type: 'part', partId: 'p', rect, rotated: false },
+      offcuts: [],
+    };
+    const verified = verifySheetPlan(oversizeArea, [handBuilt]);
+    expect(verified.valid).toBe(false);
+    expect(verified.errors).toEqual([
+      { code: 'area-totals-mismatch', message: 'Sheet area is not a safe integer' },
+    ]);
+  });
+
+  it('uses part name when present and falls back to id in part-quantity-mismatch', () => {
+    const named = verifySheetPlan(
+      { parts: [{ id: 'p', name: 'Rail', length: 100, width: 50, quantity: 1 }], stock: [], kerf: 0, trim: 0 },
+      [],
+    );
+    expect(named.valid).toBe(false);
+    expect(named.errors).toEqual([
+      { code: 'part-quantity-mismatch', message: 'Part quantity mismatch: Rail', partId: 'p' },
+    ]);
+
+    const unnamed = verifySheetPlan(
+      { parts: [{ id: 'p', length: 100, width: 50, quantity: 1 }], stock: [], kerf: 0, trim: 0 },
+      [],
+    );
+    expect(unnamed.valid).toBe(false);
+    expect(unnamed.errors).toEqual([
+      { code: 'part-quantity-mismatch', message: 'Part quantity mismatch: p', partId: 'p' },
+    ]);
   });
 });

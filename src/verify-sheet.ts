@@ -1,8 +1,9 @@
+import { safeProduct, safeSum } from './exact.js';
 import type { Rect, SheetCutTree, SheetPlan, SheetProblem, VerificationError, VerificationResult } from './types.js';
 import { validateSheetProblem } from './validate.js';
 
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 const rectKey = (r: Rect): string => `${r.x},${r.y},${r.width},${r.height}`;
-const area = (r: Rect): number => r.width * r.height;
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isRect = (value: unknown): value is Rect => isRecord(value) &&
   Number.isSafeInteger(value.x) && Number.isSafeInteger(value.y) &&
@@ -10,7 +11,9 @@ const isRect = (value: unknown): value is Rect => isRecord(value) &&
   (value.width as number) >= 0 && (value.height as number) >= 0;
 
 export function verifySheetPlan(problem: SheetProblem, plans: SheetPlan[]): VerificationResult {
-  const errors: VerificationError[] = validateSheetProblem(problem);
+  const errors: VerificationError[] = validateSheetProblem(problem).filter(
+    e => !(e.code === 'invalid-input' && e.message.startsWith('Area is not a safe integer: ')),
+  );
   if (errors.length) return { valid: false, errors };
   if (!Array.isArray(plans)) return { valid: false, errors: [{ code: 'invalid-input', message: 'Plans must be an array' }] };
   const parts = new Map(problem.parts.map(p => [p.id, p]));
@@ -31,6 +34,7 @@ export function verifySheetPlan(problem: SheetProblem, plans: SheetPlan[]): Veri
   const stocks = new Map(problem.stock.map(s => [s.id, s]));
   const seen = new Map<string, number>();
   const usage = new Map<string, { owned: number; bought: number }>();
+  const planCosts: number[] = [];
   for (const plan of plans) {
     if (!isRecord(plan) || typeof plan.stockId !== 'string' || !Array.isArray(plan.placements) ||
         !Array.isArray(plan.offcuts) || !isRecord(plan.cutTree) ||
@@ -91,24 +95,45 @@ export function verifySheetPlan(problem: SheetProblem, plans: SheetPlan[]): Veri
       const a = plan.placements[i]!.rect; const b = plan.placements[j]!.rect;
       if (a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y) errors.push({ code: 'placements-overlap', message: 'Sheet placements overlap' });
     }
-    const usedArea = plan.placements.reduce((sum, p) => sum + area(p.rect), 0);
-    if (usedArea !== plan.usedArea || stock.width * stock.length - usedArea !== plan.wasteArea) errors.push({ code: 'area-totals-mismatch', message: 'Sheet area totals mismatch' });
+    const usedAreaBig = plan.placements.reduce((sum, p) => sum + BigInt(p.rect.width) * BigInt(p.rect.height), 0n);
+    const stockAreaBig = BigInt(stock.width) * BigInt(stock.length);
+    const wasteAreaBig = stockAreaBig - usedAreaBig;
+    if (
+      usedAreaBig > MAX_SAFE ||
+      stockAreaBig > MAX_SAFE ||
+      wasteAreaBig > MAX_SAFE ||
+      !Number.isSafeInteger(plan.usedArea) ||
+      !Number.isSafeInteger(plan.wasteArea)
+    ) {
+      errors.push({ code: 'area-totals-mismatch', message: 'Sheet area is not a safe integer' });
+    } else if (usedAreaBig !== BigInt(plan.usedArea) || wasteAreaBig !== BigInt(plan.wasteArea)) {
+      errors.push({ code: 'area-totals-mismatch', message: 'Sheet area totals mismatch' });
+    }
     const min = problem.minOffcut ?? { shortSide: 0, longSide: 0 };
-    const expected = leaves.filter(l => l.type === 'offcut' && area(l.rect) > 0 && Math.min(l.rect.width, l.rect.height) >= min.shortSide && Math.max(l.rect.width, l.rect.height) >= min.longSide).map(l => rectKey(l.rect)).sort();
+    const expected = leaves.filter(l => l.type === 'offcut' && l.rect.width > 0 && l.rect.height > 0 && Math.min(l.rect.width, l.rect.height) >= min.shortSide && Math.max(l.rect.width, l.rect.height) >= min.longSide).map(l => rectKey(l.rect)).sort();
     const actual = Array.isArray(plan.offcuts) ? plan.offcuts.map(rectKey).sort() : [];
     if (expected.length !== actual.length || expected.some((key, i) => key !== actual[i])) errors.push({ code: 'offcut-mismatch', message: `Offcuts mismatch: ${stock.name ?? stock.id}` });
     if (!Number.isSafeInteger(plan.ownedUsed) || plan.ownedUsed < 0 || plan.ownedUsed > 1) errors.push({ code: 'owned-count-invalid', message: `Owned count must be 0 or 1: ${stock.name ?? stock.id}` });
     const bought = plan.stockCount - plan.ownedUsed;
     if (bought > 0 && (stock.price === undefined || stock.price <= 0)) errors.push({ code: 'missing-price', message: `Missing positive price: ${stock.name ?? stock.id}` });
-    if (plan.cost !== (stock.price ?? 0) * bought) errors.push({ code: 'cost-mismatch', message: `Cost mismatch: ${stock.name ?? stock.id}` });
+    const expectedCost = safeProduct(stock.price ?? 0, bought);
+    if (expectedCost === undefined) {
+      errors.push({ code: 'cost-mismatch', message: `Cost is not a safe integer: ${stock.name ?? stock.id}` });
+    } else if (plan.cost !== expectedCost) {
+      errors.push({ code: 'cost-mismatch', message: `Cost mismatch: ${stock.name ?? stock.id}` });
+    }
+    planCosts.push(plan.cost);
     const u = usage.get(stock.id) ?? { owned: 0, bought: 0 }; u.owned += plan.ownedUsed; u.bought += bought; usage.set(stock.id, u);
+  }
+  if (safeSum(planCosts) === undefined) {
+    errors.push({ code: 'cost-mismatch', message: 'Total cost is not a safe integer' });
   }
   for (const part of problem.parts) {
     if (missingLengthIds.has(part.id) || missingWidthIds.has(part.id)) {
       if (part.quantity > 0) reportMissingDimensions(part);
       if ((seen.get(part.id) ?? 0) === 0) continue;
     } else if ((seen.get(part.id) ?? 0) !== part.quantity) {
-      errors.push({ code: 'part-quantity-mismatch', message: `Part quantity mismatch: ${part.id}`, partId: part.id });
+      errors.push({ code: 'part-quantity-mismatch', message: `Part quantity mismatch: ${part.name ?? part.id}`, partId: part.id });
     }
   }
   for (const [id, u] of usage) { const stock = stocks.get(id)!; if (u.owned > (stock.ownedQuantity ?? 0)) errors.push({ code: 'owned-stock-exceeded', message: `Owned stock exceeded: ${stock.name ?? stock.id}` }); if (stock.quantityLimit !== undefined && u.bought > stock.quantityLimit) errors.push({ code: 'stock-limit-exceeded', message: `Stock limit exceeded: ${stock.name ?? stock.id}` }); }

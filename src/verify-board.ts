@@ -1,5 +1,6 @@
+import { safeProduct, safeSum } from './exact.js';
 import type { BoardPlan, BoardProblem, BoardStock, VerificationError, VerificationResult } from './types.js';
-import { boardFootPrice } from './units.js';
+import { boardFootPriceExact } from './units.js';
 import { validateBoardProblem } from './validate.js';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -12,7 +13,9 @@ const error = (code: VerificationError['code'], message: string, partId?: string
 
 /** Independently checks board plan quantities, dimensions, inventory, and costs. */
 export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): VerificationResult {
-  const inputErrors = validateBoardProblem(problem);
+  const inputErrors = validateBoardProblem(problem).filter(
+    e => !(e.code === 'invalid-input' && e.message.startsWith('Price is not representable: ')),
+  );
   if (inputErrors.length) return { valid: false, errors: inputErrors };
   if (!Array.isArray(plans)) {
     return { valid: false, errors: [{ code: 'invalid-input', message: 'Plans must be an array' }] };
@@ -26,6 +29,7 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
   const stocks = new Map(problem.stock.map(stock => [stock.id, stock]));
   const seen = new Map<string, number>();
   const usage = new Map<string, { owned: number; purchased: number }>();
+  const planCosts: number[] = [];
   const minOffcut = problem.minOffcut ?? 0;
 
   for (const plan of plans) {
@@ -91,15 +95,30 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
     usage.set(stock.id, prior);
 
     const unitPrice = boardPrice(stock, problem);
-    if (purchased > 0 && unitPrice === undefined) errors.push(error('missing-price', `Missing positive price: ${stock.name ?? stock.id}`));
-    if (plan.cost !== (unitPrice ?? 0) * purchased) errors.push(error('cost-mismatch', `Cost mismatch: ${stock.name ?? stock.id}`));
+    if (purchased > 0 && unitPrice === undefined) {
+      if (stock.priceBasis === 'board-foot' && stock.price !== undefined && stock.price > 0) {
+        errors.push(error('missing-price', `Purchase price is not representable: ${stock.name ?? stock.id}`));
+      } else {
+        errors.push(error('missing-price', `Missing positive price: ${stock.name ?? stock.id}`));
+      }
+    }
+    const expectedCost = safeProduct(unitPrice ?? 0, purchased);
+    if (expectedCost === undefined) {
+      errors.push(error('cost-mismatch', `Cost is not a safe integer: ${stock.name ?? stock.id}`));
+    } else if (plan.cost !== expectedCost) {
+      errors.push(error('cost-mismatch', `Cost mismatch: ${stock.name ?? stock.id}`));
+    }
+    planCosts.push(plan.cost);
+  }
+  if (safeSum(planCosts) === undefined) {
+    errors.push(error('cost-mismatch', 'Total cost is not a safe integer'));
   }
 
   for (const [partId, quantity] of expected) {
     if (missingLengthPartIds.has(partId)) {
       const part = parts.get(partId)!;
       if (quantity > 0 && !reportedMissing.has(partId)) errors.push(error('missing-length', `Part is missing a usable length: ${part.name ?? part.id}`, partId));
-    } else if ((seen.get(partId) ?? 0) !== quantity) errors.push(error('part-quantity-mismatch', `Part quantity mismatch: ${partId}`, partId));
+    } else if ((seen.get(partId) ?? 0) !== quantity) errors.push(error('part-quantity-mismatch', `Part quantity mismatch: ${parts.get(partId)?.name ?? partId}`, partId));
   }
   for (const [stockId, counts] of usage) {
     const stock = stocks.get(stockId)!;
@@ -112,7 +131,7 @@ export function verifyBoardPlan(problem: BoardProblem, plans: BoardPlan[]): Veri
 function boardPrice(stock: BoardStock, problem: BoardProblem): number | undefined {
   if (stock.price === undefined || stock.price <= 0) return undefined;
   if (stock.priceBasis === 'board-foot') {
-    return boardFootPrice({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
+    return boardFootPriceExact({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
   }
   return stock.price;
 }

@@ -27,7 +27,7 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 
 | Code | Emitted by | partId | Meaning | Caller action |
 | --- | --- | --- | --- | --- |
-| `invalid-input` | Board, sheet, and project optimizers | No | Input could not be used to produce a plan | Correct the input and rerun. For projects, check `verification.errors` for details, including any specific pool code. |
+| `invalid-input` | Board, sheet, and project optimizers | No | Input could not be used to produce a plan (including unrepresentable board-foot prices or unsafe sheet/part areas) | Correct the input and rerun. For projects, check `verification.errors` for details, including any specific pool code. |
 | `no-stock` | Board and sheet optimizers | No | The stock list is empty and there are parts with usable dimensions to plan | Supply stock options for parts with usable dimensions. |
 | `oversize` | Board and sheet optimizers | Yes | A part cannot fit any available stock; other parts are still planned | Choose stock with a larger usable size or revise the part dimensions or trim. |
 | `missing-price` | Board and sheet optimizers | No | Parts are left unplaced and stock without a positive price, with no owned quantity remaining and no purchase limit of 0, could have fit one of them | Supply a positive price for suitable stock or add owned inventory. |
@@ -41,7 +41,7 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 
 | Code | Emitted by | partId | Meaning | Caller action |
 | --- | --- | --- | --- | --- |
-| `invalid-input` | Board, sheet, and project pool verifiers, plus project input validation | No | Input or plan structure is invalid, or project pool verification could not complete | Correct the problem or plan structure and rerun verification. |
+| `invalid-input` | Board, sheet, and project pool verifiers, plus project input validation | No | Input or plan structure is invalid (including unrepresentable prices or unsafe areas in problem inputs), or project pool verification could not complete | Correct the problem or plan structure and rerun verification. |
 | `unknown-stock` | Board and sheet verifiers | No | A plan refers to stock absent from the problem | Use the matching problem and stock ID, or regenerate. |
 | `invalid-stock-count` | Board and sheet verifiers | No | A plan has a stock count other than 1 | Regenerate with one stock unit per plan. |
 | `unexpected-part` | Board and sheet verifiers | Yes | A sheet cut-tree leaf or board cut references an unknown part | Use the matching problem and part IDs, or regenerate. |
@@ -52,9 +52,9 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 | `length-totals-mismatch` | Board verifier | No | Reported used or waste length does not match the cuts | Recompute board lengths from the cuts, trim, and kerf. |
 | `offcut-mismatch` | Board and sheet verifiers | No | Reported offcuts do not match the verified remainder | Regenerate offcuts using the applicable minimum offcut rule. |
 | `owned-count-invalid` | Board and sheet verifiers | No | Owned stock count per plan is neither 0 nor 1 | Record 0 or 1 owned units per plan. |
-| `missing-price` | Board and sheet verifiers | No | Purchased stock has no usable price | Supply a positive price for purchased stock or use available owned stock. |
-| `cost-mismatch` | Board and sheet verifiers | No | Reported cost does not match verified stock usage and price | Recompute costs from purchased quantities and the applicable stock price. |
-| `part-quantity-mismatch` | Board and sheet verifiers | Yes | Planned quantity differs from requested quantity | Compare planned and requested counts for this part and resolve missing or extra pieces. |
+| `missing-price` | Board and sheet verifiers | No | Purchased stock has no usable or representable price | Supply a positive, representable price for purchased stock or use available owned stock. |
+| `cost-mismatch` | Board and sheet verifiers | No | Reported cost does not match verified stock usage and price, or a plan or total cost exceeds the safe integer range | Recompute costs from purchased quantities and the applicable stock price within safe integer limits. |
+| `part-quantity-mismatch` | Board and sheet verifiers | Yes | Planned quantity differs from requested quantity; diagnostic message names the part when `name` is set (`part.name ?? part.id`) | Compare planned and requested counts for this part and resolve missing or extra pieces. |
 | `owned-stock-exceeded` | Board and sheet verifiers | No | Plan uses more owned stock than available | Reduce owned usage or correct the input inventory. |
 | `stock-limit-exceeded` | Board and sheet verifiers | No | Plan exceeds a stock purchase limit | Reduce purchases or correct the purchase limit. |
 | `cut-tree-region-mismatch` | Sheet verifier | No | A cut-tree node is invalid or a leaf differs from its assigned region | Regenerate the tree from the stock region and valid cuts. |
@@ -64,7 +64,7 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 | `placement-tree-mismatch` | Sheet verifier | Yes | A placement does not match a part leaf in the cut tree | Regenerate so each part leaf agrees with its placement. |
 | `placement-count-mismatch` | Sheet verifier | No | Placement count differs from the part leaf count or placements remain unmatched | Resolve missing, extra, or unmatched placements. |
 | `placements-overlap` | Sheet verifier | No | Two sheet placements overlap | Regenerate the sheet layout with disjoint placements. |
-| `area-totals-mismatch` | Sheet verifier | No | Reported used or waste area does not match placements | Recompute used and waste area from the placements and stock. |
+| `area-totals-mismatch` | Sheet verifier | No | Reported used or waste area does not match placements, or a sheet or area value is not a safe integer | Recompute used and waste area from the placements and stock within safe integer limits. |
 | `missing-width` | Sheet verifier | Yes | A part width is required for verification but is missing | Supply a positive sheet part width and regenerate. |
 | `missing-length` | Board and sheet verifiers | Yes | A part length is required for verification but is missing | Supply a positive part length and regenerate. |
 | `duplicate-pool` | Project input validation and project pool verifier | No | A stock pool id duplicates an earlier pool id | Assign unique pool IDs and update references as needed. |
@@ -79,6 +79,6 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 
 ## Other public helpers
 
-`boardFootPrice` throws a `RangeError` for nonpositive or nonfinite dimensions or `unitsPerInch`, or a price outside the nonnegative safe integer range. Validate those arguments before calling it. The exception carries no cutlist code.
+`boardFootPrice` throws a `RangeError` for nonpositive or nonfinite dimensions or `unitsPerInch`, a price outside the nonnegative safe integer range, or when the exact rounded price exceeds the safe integer range. Validate those arguments before calling it. The exception carries no cutlist code.
 
 Unit conversions and output helpers return their values directly. `cutRows` and `formatCutCsv` do not verify the supplied plans. `formatResultJson` serializes the diagnostics already present in the result.
