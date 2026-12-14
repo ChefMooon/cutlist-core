@@ -1,7 +1,7 @@
 ---
 name: cutlist-skip-exhausted-sheet-stock
 type: orc-plan
-status: DRAFT
+status: APPROVED
 source_brainstorm: none
 planner: gpt-6.3-astra/low
 implementer: none
@@ -24,7 +24,7 @@ fix_roots: {}
 
 # Plan: cutlist-skip-exhausted-sheet-stock
 
-## Plan (draft)
+## Plan (approved)
 
 ### Scope and preconditions
 

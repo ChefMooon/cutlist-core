@@ -1,7 +1,7 @@
 ---
 name: cutlist-paired-golden-vectors
 type: orc-plan
-status: DRAFT
+status: APPROVED
 source_brainstorm: none
 planner: gpt-6.3-astra/low
 implementer: none
@@ -24,7 +24,7 @@ fix_roots: {}
 
 # Plan: cutlist-paired-golden-vectors
 
-## Plan (draft)
+## Plan (approved)
 
 ### Scope and preconditions
 
