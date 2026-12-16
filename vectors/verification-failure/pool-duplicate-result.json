@@ -1,0 +1,133 @@
+{
+  "description": "Rejects a duplicated material result while preserving its pool report.",
+  "kind": "verify-project-pools",
+  "input": {
+    "problem": {
+      "stockPools": [
+        {
+          "id": "pool",
+          "kind": "board",
+          "ownedQuantity": 0,
+          "quantityLimit": 1
+        }
+      ],
+      "materials": [
+        {
+          "id": "m",
+          "kind": "board",
+          "problem": {
+            "parts": [
+              {
+                "id": "a",
+                "length": 6,
+                "quantity": 1
+              }
+            ],
+            "stock": [
+              {
+                "id": "short",
+                "length": 6,
+                "price": 4,
+                "poolId": "pool"
+              }
+            ],
+            "kerf": 0,
+            "trim": 0
+          }
+        }
+      ]
+    },
+    "result": {
+      "materials": [
+        {
+          "id": "m",
+          "kind": "board",
+          "result": {
+            "plans": [
+              {
+                "stockId": "short",
+                "stockCount": 1,
+                "ownedUsed": 0,
+                "cost": 4,
+                "usedLength": 6,
+                "wasteLength": 0,
+                "offcuts": [],
+                "cuts": [
+                  {
+                    "partId": "a",
+                    "length": 6
+                  }
+                ]
+              }
+            ],
+            "warnings": [],
+            "totalCost": 4,
+            "verification": {
+              "valid": true,
+              "errors": []
+            }
+          }
+        },
+        {
+          "id": "m",
+          "kind": "board",
+          "result": {
+            "plans": [
+              {
+                "stockId": "short",
+                "stockCount": 1,
+                "ownedUsed": 0,
+                "cost": 4,
+                "usedLength": 6,
+                "wasteLength": 0,
+                "offcuts": [],
+                "cuts": [
+                  {
+                    "partId": "a",
+                    "length": 6
+                  }
+                ]
+              }
+            ],
+            "warnings": [],
+            "totalCost": 4,
+            "verification": {
+              "valid": true,
+              "errors": []
+            }
+          }
+        }
+      ],
+      "pools": [
+        {
+          "id": "pool",
+          "kind": "board",
+          "ownedUsed": 0,
+          "purchased": 1,
+          "materials": [
+            {
+              "materialId": "m",
+              "ownedUsed": 0,
+              "purchased": 1
+            }
+          ]
+        }
+      ],
+      "totalCost": 4,
+      "warnings": [],
+      "verification": {
+        "valid": true,
+        "errors": []
+      }
+    }
+  },
+  "expected": {
+    "valid": false,
+    "errors": [
+      {
+        "code": "pool-total-mismatch",
+        "message": "Duplicate material result: m"
+      }
+    ]
+  }
+}
