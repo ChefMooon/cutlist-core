@@ -34,6 +34,12 @@ These were the only jobs with changed non-runtime metrics in this baseline.
 
 In the improved run, when stock availability would truncate packed bins, the optimizer can redistribute the last bin into two earlier bins. It considers at most 16 earlier bins and unions of at most 14 pieces. If no valid split is found, it falls back to the existing truncation; legacy mode is unchanged.
 
+## Horizontal-first sheet packing
+
+The improved run tries a horizontal-first guillotine layout and keeps it only
+when it packs strictly more area than the vertical-first layout for the same stock.
+Every candidate is independently verified; legacy and simplest-cuts runs are unchanged.
+
 ## Rules to keep
 
 Keep the original algorithm: per material, a candidate must have no more
@@ -74,6 +80,5 @@ path overflows and is out of scope for P2.
 
 ## Still to try
 
-Guillotine split direction was deliberately left out of 0.1.1. Goal options
-such as bigger offcuts or fewer cuts remain ideas; consult the
+Goal options such as bigger offcuts or fewer cuts remain ideas; consult the
 [roadmap](ROADMAP.md) for scheduled work.
