@@ -23,6 +23,24 @@ export function verifyProjectPools(problem: ProjectProblem, result: ProjectResul
     if (inputErrors.length > 0) return { valid: false, errors: inputErrors };
 
     const errors: VerificationError[] = [];
+    const materialResults = isRecord(result) && Array.isArray(result.materials) ? result.materials : [];
+    const materialResultCounts = new Map<string, number>();
+    for (const materialResult of materialResults) {
+      if (!isRecord(materialResult) || typeof materialResult.kind !== 'string' || typeof materialResult.id !== 'string') continue;
+      const key = `${materialResult.kind}:${materialResult.id}`;
+      materialResultCounts.set(key, (materialResultCounts.get(key) ?? 0) + 1);
+    }
+    const duplicateMaterialKeys = new Set<string>();
+    for (const materialResult of materialResults) {
+      if (!isRecord(materialResult) || typeof materialResult.kind !== 'string' || typeof materialResult.id !== 'string') continue;
+      const key = `${materialResult.kind}:${materialResult.id}`;
+      if ((materialResultCounts.get(key) ?? 0) > 1 && !duplicateMaterialKeys.has(key)) {
+        duplicateMaterialKeys.add(key);
+        errors.push({ code: 'pool-total-mismatch', message: `Duplicate material result: ${materialResult.id}` });
+      }
+    }
+    if (errors.length > 0) return { valid: false, errors };
+
     const pools = problem.stockPools ?? [];
     const poolUsage = pools.map(pool => ({
       id: pool.id,
@@ -41,7 +59,6 @@ export function verifyProjectPools(problem: ProjectProblem, result: ProjectResul
         return entries.length ? [{ pool, poolIndex, stockIds: entries.filter(isRecord).map(stock => stock.id).filter(id => typeof id === 'string' && id.length > 0) }] : [];
       });
       for (const { pool, poolIndex, stockIds } of usage) {
-        const materialResults = isRecord(result) && Array.isArray(result.materials) ? result.materials : [];
         const materialResult = materialResults.find(candidate => isRecord(candidate) && candidate.id === material.id && candidate.kind === material.kind);
         const candidatePlans = isRecord(materialResult) && isRecord(materialResult.result) && Array.isArray(materialResult.result.plans)
           ? materialResult.result.plans

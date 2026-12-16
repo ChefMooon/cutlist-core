@@ -12,6 +12,7 @@ Format based on Keep a Changelog.
 
 ### Fixed
 
+- Duplicated material results now fail project pool verification instead of hiding pooled use.
 - Exact rational half-tie rounding in board-foot pricing (`boardFootPrice`).
 - Unrepresentable board-foot prices, unsafe sheet/part areas, and non-safe-integer costs/totals now fail validation or verification.
 - `part-quantity-mismatch` messages now use `part.name ?? part.id`.

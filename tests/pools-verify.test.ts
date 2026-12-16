@@ -75,6 +75,43 @@ describe('verifyProjectPools', () => {
     expect(verifyProjectPools(problem, missing).errors.map(error => error.code)).toContain('pool-total-mismatch');
   });
 
+  it('rejects a duplicated pooled material result even when its pool report is unchanged', () => {
+    const problem: ProjectProblem = {
+      stockPools: [{ id: 'pool', kind: 'board', quantityLimit: 1 }],
+      materials: [{
+        id: 'single',
+        kind: 'board',
+        problem: { parts: [{ id: 'part', length: 10, quantity: 1 }], stock: [{ id: 'stock', length: 20, price: 5, poolId: 'pool' }], kerf: 0, trim: 0 },
+      }],
+    };
+    const result = optimizeProject(problem);
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+    result.materials.push(structuredClone(result.materials[0]!));
+    expect(verifyProjectPools(problem, result)).toEqual({
+      valid: false,
+      errors: [{ code: 'pool-total-mismatch', message: 'Duplicate material result: single' }],
+    });
+  });
+
+  it('rejects duplicate results in a two-material project while accepting normal optimizer output', () => {
+    const problem = setup();
+    const result = optimizeProject(problem);
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+    result.materials.push(structuredClone(result.materials[0]!));
+    expect(verifyProjectPools(problem, result)).toEqual({
+      valid: false,
+      errors: [{ code: 'pool-total-mismatch', message: 'Duplicate material result: first' }],
+    });
+  });
+
+  it('skips malformed non-record and unindexable material results', () => {
+    const problem: ProjectProblem = { materials: [] };
+    const result = {
+      materials: [null, 'bad', {}, { id: 1, kind: 'board' }],
+    } as unknown as ProjectResult;
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+  });
+
   it('returns input errors without throwing for invalid problems', () => {
     const problem = { stockPools: [{ id: 'pool', kind: 'board' }, { id: 'pool', kind: 'board' }], materials: [] } as unknown as ProjectProblem;
     expect(() => verifyProjectPools(problem, {} as ProjectResult)).not.toThrow();
