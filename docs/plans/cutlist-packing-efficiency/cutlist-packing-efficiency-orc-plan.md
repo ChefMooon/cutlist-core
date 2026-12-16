@@ -1,13 +1,13 @@
 ---
 name: cutlist-packing-efficiency
 type: orc-plan
-status: APPROVED
+status: BLOCKED
 source_brainstorm: docs/plans/cutlist-packing-efficiency/cutlist-packing-efficiency-orc-brainstorm.md
 planner: antigravity:claude-sonnet-5-5-medium/medium
-implementer: none
-dispatch: none
+implementer: codex gpt-6.1-terra medium
+dispatch: ctx_0215bcf5ba93
 created: 2026-12-12
-phases: 0/5
+phases: 1/5
 size: M
 files: 9
 plan_time: pending
@@ -174,5 +174,18 @@ none (`docs/decisions/` does not exist).
 Group `cutlist-numeric-integrity` (F1, F2, F7, F10) and group `cutlist-verification-and-selection` (F3, F6); deferred ideas (paired golden vectors, the scoring tradeoff vector, skipping exhausted sheet stock); the board offcut gross-remainder rule; the guillotine `replaceTree` recursion; `docs/CODES.md`; changes to the legacy runs; any push, tag, publish or release.
 
 ## Run log
+
+### 1. P1 done, run stopped (2026-12-15)
+Implementer codex/gpt-6.1-terra medium, dispatch ctx_0215bcf5ba93; Luna subagent for P1. F9 measured: overflow in construction, verification, cutCount (intermittent), serialization and cheapest probe. Committed P1. Stopped: JSON.stringify overflow needs an owner decision (plan open question 1) before P2. P3-P5 not started. Review not run.
+
+### 2. P3/P4 resumed (2026-12-15)
+Owner approval via Gina (item 474): run P3 and P4 only, serially; P2 and P5 on hold. Implementer codex/gpt-6.1-terra medium requested, dispatch ctx_957b70efad37 (P3). Codex session 51% at start. Reviewer after P4: antigravity gemini-4-hydrogen. Plan status stays BLOCKED.
+
+### 3. P3 and P4 done and committed (2026-12-15)
+P3 (F8) committed ae5938a, P4 (F5) committed 6428871; both by codex/gpt-6.1-terra medium (dispatch ctx_957b70efad37, P4 follow-up ctx_5ae7a494b289), Luna subagents luna_phase_3 (low) and luna_phase_4 (medium). Coordinator re-ran the board, vectors, project, benchmark, noworse and pools-allocation tests and typecheck: all passed; no golden vector or benchmark baseline changed. cost: stage=implement harness=codex model=gpt-6.1-terra/medium usage=+5% session (51% to 56%).
+P2 and P5 not run (on hold). Plan status stays BLOCKED.
+
+### 4. Review (2026-12-15)
+Reviewer antigravity/gemini-4-hydrogen medium (dispatch ctx_d4764c05114e) reviewed 0162863..HEAD: VERDICT clean, no findings; reran board/vectors/project tests (103 passed) and typecheck. Not reviewed: benchmark, board.performance, pools-allocation, project.noworse (coordinator ran those). cost: stage=review harness=antigravity model=gemini-4-hydrogen/medium usage=Gemini five-hour +2%.
 
 <!-- run-log-end -->
