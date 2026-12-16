@@ -45,13 +45,17 @@ function pack(pieces: Piece[], stock: BoardStock, kerf: number, trim: number): P
   return bins;
 }
 
-function permutations<T>(items: T[], limit = 720): T[][] {
+export function permutations<T>(items: T[], limit = 720): T[][] {
   if (items.length > 5) {
     const bounded: T[][] = [];
-    items.forEach((first, i) => items.forEach((second, j) => {
-      if (i !== j) bounded.push([first, second, ...items.filter((_, k) => k !== i && k !== j)]);
-    }));
-    return bounded.slice(0, limit);
+    for (let i = 0; i < items.length; i++) {
+      for (let j = 0; j < items.length; j++) {
+        if (i === j) continue;
+        bounded.push([items[i]!, items[j]!, ...items.filter((_, k) => k !== i && k !== j)]);
+        if (bounded.length >= limit) return bounded;
+      }
+    }
+    return bounded;
   }
   const result: T[][] = [];
   const visit = (left: T[], built: T[]): void => {

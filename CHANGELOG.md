@@ -12,6 +12,7 @@ Format based on Keep a Changelog.
 
 ### Fixed
 
+- Board stock-order search stops generating orders at the 720 cap instead of building every ordered pair first, avoiding large memory use with hundreds of stocks.
 - Board stock selection prefers a verifiable cross-section over an unknown fit at equal cost and placement.
 - Duplicated material results now fail project pool verification instead of hiding pooled use.
 - Exact rational half-tie rounding in board-foot pricing (`boardFootPrice`).
