@@ -25,10 +25,20 @@ describe('board stock mixing', () => {
       expect(checked(problem).plans[0].stockId).toBe(id);
     }
   });
-  it('prefers a known replacement at equal cost even when it has more waste', () => {
-    const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],
-      stock: [{ id: 'A', length: 10, price: 5 }, { id: 'B', length: 11, price: 5, width: 2, thickness: 2 }], kerf: 0, trim: 0 };
-    expect(checked(problem).plans[0].stockId).toBe('B');
+  it('replaces an unknown fit with a known fit at equal cost', () => {
+    const problem: BoardProblem = {
+      parts: [{ id: 'p1', length: 60, quantity: 1 },
+        { id: 'p2', length: 60, quantity: 1, crossSection: { width: 2, thickness: 2 } },
+        { id: 'p3', length: 40, quantity: 1 }],
+      stock: [{ id: 'A', length: 100, price: 5 },
+        { id: 'B', length: 105, price: 5, width: 2, thickness: 2, quantityLimit: 1 }],
+      kerf: 0, trim: 0, unitsPerInch: 1,
+    };
+    const legacy = optimizeBoardsMode(problem, 'legacy');
+    expect(legacy.warnings.some(warning => warning.code === 'unverified-fit')).toBe(true);
+    const result = checked(problem);
+    expect(result.plans.find(plan => plan.cuts.some(cut => cut.partId === 'p2'))?.stockId).toBe('B');
+    expect(result.warnings.some(warning => warning.code === 'unverified-fit')).toBe(false);
   });
   it('keeps unknown fits available and reports their verification failure', () => {
     const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],

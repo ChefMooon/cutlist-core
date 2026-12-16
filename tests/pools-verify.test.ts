@@ -107,8 +107,14 @@ describe('verifyProjectPools', () => {
   it('skips malformed non-record and unindexable material results', () => {
     const problem: ProjectProblem = { materials: [] };
     const result = {
-      materials: [null, 'bad', {}, { id: 1, kind: 'board' }],
+      materials: [null, null, 'bad', {}, {}, { id: 1, kind: 'board' }],
     } as unknown as ProjectResult;
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+  });
+
+  it('does not treat board and sheet results with the same id as duplicates', () => {
+    const problem: ProjectProblem = { materials: [] };
+    const result = { materials: [{ id: 'shared', kind: 'board' }, { id: 'shared', kind: 'sheet' }] } as unknown as ProjectResult;
     expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
   });
 
