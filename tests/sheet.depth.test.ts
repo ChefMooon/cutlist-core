@@ -26,7 +26,7 @@ function chain(n: number): SheetPlan {
     };
   }
   return {
-    stockId: 's', stockCount: 1, ownedUsed: 1, cost: 1,
+    stockId: 's', stockCount: 1, ownedUsed: 0, cost: 1,
     usedArea: n, wasteArea: 0, layout: 'strips', placements, cutTree: tree, offcuts: [],
   };
 }
@@ -44,14 +44,14 @@ function measured<T>(name: string, run: () => T): T {
 }
 
 describe('F9 sheet cut-tree depth', () => {
-  it.fails('constructs and verifies a 10000-piece strip plan', { timeout: 60_000 }, () => {
+  it('constructs and verifies a 10000-piece strip plan', { timeout: 60_000 }, () => {
     const result = measured('optimizeSheets simplestCuts', () => optimizeSheets(problem));
     expect(result.plans).toHaveLength(1);
     expect(result.plans[0]!.placements).toHaveLength(10000);
     expect(result.verification.valid).toBe(true);
   });
 
-  it.fails('verifies a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
+  it('verifies a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
     const plan = chain(10000);
     const result = measured('verifySheetPlan 9999-cut chain', () => verifySheetPlan(problem, [plan]));
     expect(result.valid).toBe(true);
@@ -66,10 +66,10 @@ describe('F9 sheet cut-tree depth', () => {
     }
   });
 
-  it.fails('serializes a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
+  it('serializes a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
     const plan = chain(10000);
     const result: SheetResult = { plans: [plan], warnings: [], totalCost: 1, verification: { valid: true, errors: [] } };
-    const json = measured('formatResultJson 9999-cut chain', () => formatResultJson(result));
+    const json = measured('formatResultJson compact 9999-cut chain', () => formatResultJson(result, { indent: 0 }));
     const roundTrip = JSON.parse(json) as SheetResult;
     let depth = 0;
     let node = roundTrip.plans[0]!.cutTree;
@@ -85,5 +85,52 @@ describe('F9 sheet cut-tree depth', () => {
     } catch (error) {
       console.info(`[F9] optimizeSheets cheapest probe: ERROR after ${(performance.now() - started).toFixed(1)} ms: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
     }
+  });
+
+  it('serializes like native JSON.stringify for undefined and toJSON values', () => {
+    const value = { omitted: undefined, removed: { toJSON: () => undefined }, array: [undefined, { toJSON: (key: string) => ({ key }) }] };
+    const result = { plans: [], warnings: [], totalCost: 0, verification: { valid: true, errors: [] }, value } as unknown as SheetResult;
+    for (const indent of [0, 2, 4]) expect(formatResultJson(result, { indent })).toBe(JSON.stringify(result, null, indent));
+  });
+
+  it('preserves native getter order and pretty formatting for typed arrays', () => {
+    const create = (reads: string[]) => {
+      const value = Object.defineProperties({}, {
+        first: { enumerable: true, get: () => { reads.push('first'); return { toJSON: () => undefined }; } },
+        second: { enumerable: true, get: () => { reads.push('second'); return new Uint8Array([3, 4]); } },
+      });
+      return { plans: [], warnings: [], totalCost: 0, verification: { valid: true, errors: [] }, value } as unknown as SheetResult;
+    };
+    for (const indent of [0, 2]) {
+      const nativeReads: string[] = [];
+      const native = JSON.stringify(create(nativeReads), null, indent);
+      const iterativeReads: string[] = [];
+      expect(formatResultJson(create(iterativeReads), { indent })).toBe(native);
+      expect(iterativeReads).toEqual(nativeReads);
+    }
+  });
+
+  it('keeps the recursive layout for a small multi-strip fixture', () => {
+    const small: SheetProblem = { stock: [{ id: 's', width: 5, length: 5, price: 1 }], parts: [
+      { id: 'a', width: 1, length: 2, quantity: 2, grainLocked: true },
+      { id: 'b', width: 1, length: 2, quantity: 2, grainLocked: true },
+      { id: 'c', width: 1, length: 2, quantity: 2, grainLocked: true },
+    ], kerf: 1, trim: 0, layout: 'simplestCuts' };
+    const plan = optimizeSheets(small).plans[0]!;
+    expect(plan.placements.map(p => [p.partId, p.rect.x, p.rect.y])).toEqual([
+      ['a', 0, 0], ['a', 0, 3], ['b', 2, 0], ['b', 2, 3], ['c', 4, 0], ['c', 4, 3],
+    ]);
+    expect(plan.cutTree).toEqual({ type: 'cut', axis: 'x', at: 1, kerf: 1,
+      before: { type: 'cut', axis: 'y', at: 2, kerf: 1,
+        before: { type: 'part', partId: 'a', rect: { x: 0, y: 0, width: 1, height: 2 }, rotated: false },
+        after: { type: 'part', partId: 'a', rect: { x: 0, y: 3, width: 1, height: 2 }, rotated: false } },
+      after: { type: 'cut', axis: 'x', at: 1, kerf: 1,
+        before: { type: 'cut', axis: 'y', at: 2, kerf: 1,
+          before: { type: 'part', partId: 'b', rect: { x: 2, y: 0, width: 1, height: 2 }, rotated: false },
+          after: { type: 'part', partId: 'b', rect: { x: 2, y: 3, width: 1, height: 2 }, rotated: false } },
+        after: { type: 'cut', axis: 'y', at: 2, kerf: 1,
+          before: { type: 'part', partId: 'c', rect: { x: 4, y: 0, width: 1, height: 2 }, rotated: false },
+          after: { type: 'part', partId: 'c', rect: { x: 4, y: 3, width: 1, height: 2 }, rotated: false } } } });
+    expect(plan.offcuts).toEqual([]);
   });
 });

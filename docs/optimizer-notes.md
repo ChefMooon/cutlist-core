@@ -63,10 +63,14 @@ chain threw the same error in `visit` (12.2 ms); native `JSON.stringify` through
 `cheapest` guillotine probe threw it after 2006.3 ms. `cutCount` completed with
 9999 in the final run (5.2 ms), but overflowed in earlier runs (2.0 ms); its
 result varied between runs. No exact maximum depth was found. All cases were
-below their 60 s timeout. P2 is required for the construction and verifier
-overflows; it should make counting iterative as designed. Serialization also
-overflows; P2 does not add a custom serializer, so the coordinator must resolve
-the plan's serialization open question. The `cheapest` probe is out of scope.
+below their 60 s timeout. P2 uses iterative construction, verification,
+counting, and result serialization. Compact serialization handles the
+9999-cut chain; pretty indentation of that structure exceeds JavaScript's
+maximum string length in both this serializer and native `JSON.stringify`, so
+the deep-chain regression uses `indent: 0`. Native formatting is retained at
+every supported indent for results whose JSON string fits. The `cheapest`
+guillotine probe remains an unfixed finding: its recursive `pack`/`replaceTree`
+path overflows and is out of scope for P2.
 
 ## Still to try
 

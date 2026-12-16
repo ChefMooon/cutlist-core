@@ -7,7 +7,12 @@ type Open = { rect: Rect; tree: SheetCutTree };
 type Packed = { tree: SheetCutTree; placements: SheetPlan['placements']; offcuts: Rect[] };
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const priceOf = (stock: SheetStock): number | undefined => stock.price !== undefined && stock.price > 0 ? stock.price : undefined;
-export const cutCount = (t: SheetCutTree): number => t.type === 'cut' ? 1 + cutCount(t.before) + cutCount(t.after) : 0;
+export const cutCount = (t: SheetCutTree): number => {
+  let count = 0;
+  const stack = [t];
+  while (stack.length) { const node = stack.pop()!; if (node.type === 'cut') { count++; stack.push(node.after, node.before); } }
+  return count;
+};
 
 function computeSheetAreas(placements: SheetPlan['placements'], stock: SheetStock): { usedArea: number; wasteArea: number } | undefined {
   const usedAreaBig = placements.reduce((sum, p) => sum + BigInt(p.rect.width) * BigInt(p.rect.height), 0n);
@@ -70,8 +75,17 @@ function packStrips(items: Item[], stock: SheetStock, kerf: number, trim: number
   if(!strips.length)return;
   const placements:SheetPlan['placements']=[],offcuts:Rect[]=[];
   const buildStrip=(strip:Strip,x:number,y:number,width:number,height:number):SheetCutTree=>{
-    const cross=(i:number,cy:number,remaining:number):SheetCutTree=>{if(i>=strip.items.length){const rect={x,y:cy,width,height:remaining};offcuts.push(rect);return{type:'offcut',rect};}const c=strip.items[i]!,rect={x,y:cy,width,height:c.length};placements.push({partId:c.item.part.id,rect,rotated:c.rotated});const part:SheetCutTree={type:'part',partId:c.item.part.id,rect,rotated:c.rotated};const rest=remaining-c.length-kerf;if(remaining<=c.length)return part;if(rest<=0){const edge={x,y:cy+c.length+kerf,width,height:0};return{type:'cut',axis:'y',at:c.length,kerf,before:part,after:{type:'offcut',rect:edge}};}return{type:'cut',axis:'y',at:c.length,kerf,before:part,after:cross(i+1,cy+c.length+kerf,rest)};};return cross(0,y,height);};
-  const rips=(i:number,x:number,remaining:number):SheetCutTree=>{if(i>=strips.length){const rect={x,y:trim,width:remaining,height:usableLength};offcuts.push(rect);return{type:'offcut',rect};}const s=strips[i]!,before=buildStrip(s,x,trim,s.width,usableLength);if(remaining<=s.width)return before;const rest=remaining-s.width-kerf;if(rest<=0){const rect={x:x+s.width+kerf,y:trim,width:0,height:usableLength};return{type:'cut',axis:'x',at:s.width,kerf,before,after:{type:'offcut',rect}};}return{type:'cut',axis:'x',at:s.width,kerf,before,after:rips(i+1,x+s.width+kerf,rest)};};
+    const entries: { length:number; part:SheetCutTree }[]=[]; let cy=y, lastY=y, remaining=height;
+    for (const c of strip.items) { lastY=cy; const rect={x,y:cy,width,height:c.length}; placements.push({partId:c.item.part.id,rect,rotated:c.rotated}); const part:SheetCutTree={type:'part',partId:c.item.part.id,rect,rotated:c.rotated}; entries.push({length:c.length,part}); const rest=remaining-c.length-kerf; if(remaining<=c.length){remaining=0;break;} if(rest<=0){remaining=rest;break;} cy+=c.length+kerf;remaining=rest; }
+    let node:SheetCutTree;
+    const last=entries[entries.length-1]!; const lastRemaining=height-(entries.slice(0,-1).reduce((sum,e)=>sum+e.length+kerf,0)); const tail=lastRemaining-last.length-kerf;
+    if(lastRemaining<=last.length) node=last.part;
+    else if(tail<=0) node={type:'cut',axis:'y',at:last.length,kerf,before:last.part,after:{type:'offcut',rect:{x,y:lastY+last.length+kerf,width,height:0}}};
+    else { const rect={x,y:lastY+last.length+kerf,width,height:tail};offcuts.push(rect);node={type:'cut',axis:'y',at:last.length,kerf,before:last.part,after:{type:'offcut',rect}}; }
+    for(let i=entries.length-2;i>=0;i--) node={type:'cut',axis:'y',at:entries[i]!.length,kerf,before:entries[i]!.part,after:node};
+    return node;
+  };
+  const rips=(i:number,x:number,remaining:number):SheetCutTree=>{const entries:{width:number;tree:SheetCutTree;x:number}[]=[];let cx=x,resting=remaining;for(;i<strips.length;i++){const s=strips[i]!,stripX=cx,before=buildStrip(s,cx,trim,s.width,usableLength);entries.push({width:s.width,tree:before,x:stripX});const rest=resting-s.width-kerf;if(resting<=s.width){resting=0;break;}if(rest<=0){resting=rest;break;}cx+=s.width+kerf;resting=rest;}const last=entries[entries.length-1]!;const prior=entries.slice(0,-1).reduce((sum,e)=>sum+e.width+kerf,0);const lastRemaining=remaining-prior;const rest=lastRemaining-last.width-kerf;let node:SheetCutTree;if(lastRemaining<=last.width)node=last.tree;else if(rest<=0)node={type:'cut',axis:'x',at:last.width,kerf,before:last.tree,after:{type:'offcut',rect:{x:entries[entries.length-1]!.x+last.width+kerf,y:trim,width:0,height:usableLength}}};else{const rect={x:entries[entries.length-1]!.x+last.width+kerf,y:trim,width:rest,height:usableLength};offcuts.push(rect);node={type:'cut',axis:'x',at:last.width,kerf,before:last.tree,after:{type:'offcut',rect}};}for(let j=entries.length-2;j>=0;j--)node={type:'cut',axis:'x',at:entries[j]!.width,kerf,before:entries[j]!.tree,after:node};return node;};
   const tree=rips(0,trim,usableWidth);return{tree,placements,offcuts:offcuts.filter(r=>r.width>0&&r.height>0&&Math.min(r.width,r.height)>=minShort&&Math.max(r.width,r.height)>=minLong)};
 }
 
@@ -95,7 +109,8 @@ function isValidPacked(problem: SheetProblem, stock: SheetStock, packed: Packed,
     wasteArea: areas.wasteArea, layout,
     placements: packed.placements, cutTree: packed.tree, offcuts: packed.offcuts,
   };
-  return verifySheetPlan(candidateProblem, [candidate]).valid;
+  const checked = verifySheetPlan(candidateProblem, [candidate]);
+  return checked.valid;
 }
 
 type Candidate = { stock: SheetStock; packed: Packed; layout: SheetPlan['layout']; count: number; price: number | undefined; marginalCost: number };

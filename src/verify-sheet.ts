@@ -48,25 +48,29 @@ export function verifySheetPlan(problem: SheetProblem, plans: SheetPlan[]): Veri
     if (plan.stockCount !== 1) errors.push({ code: 'invalid-stock-count', message: `Stock count must be 1: ${stock.name ?? stock.id}` });
     const bounds = { x: problem.trim, y: problem.trim, width: stock.width - 2 * problem.trim, height: stock.length - 2 * problem.trim };
     const leaves: { type: 'part' | 'offcut'; partId?: string; rect: Rect; rotated?: boolean }[] = [];
-    const visit = (node: SheetCutTree, region: Rect): void => {
-      if (!node || typeof node !== 'object') { errors.push({ code: 'cut-tree-region-mismatch', message: 'Invalid cut tree node' }); return; }
+    const visit = (root: SheetCutTree, rootRegion: Rect): void => {
+      const stack: { node: SheetCutTree; region: Rect }[] = [{ node: root, region: rootRegion }];
+      while (stack.length) {
+      const { node, region } = stack.pop()!;
+      if (!node || typeof node !== 'object') { errors.push({ code: 'cut-tree-region-mismatch', message: 'Invalid cut tree node' }); continue; }
       if (node.type !== 'cut') {
         if (!isRect(node.rect) || rectKey(node.rect) !== rectKey(region)) errors.push({ code: 'cut-tree-region-mismatch', message: 'Cut tree leaf does not match its region' });
         const rect = isRect(node.rect) ? node.rect : region;
         if (node.type === 'part' && typeof node.partId === 'string' && typeof node.rotated === 'boolean') leaves.push({ type: 'part', partId: node.partId, rect, rotated: node.rotated });
         else if (node.type === 'offcut') leaves.push({ type: 'offcut', rect });
         else errors.push({ code: 'cut-tree-region-mismatch', message: 'Unknown cut tree leaf' });
-        return;
+        continue;
       }
       const horizontal = node.axis === 'y';
       const span = horizontal ? region.height : region.width;
       if ((node.axis !== 'x' && node.axis !== 'y') || !Number.isSafeInteger(node.at) || node.at <= 0 || node.at >= span || node.kerf !== problem.kerf) {
-        errors.push({ code: 'invalid-guillotine-cut', message: 'Invalid guillotine cut or kerf' }); return;
+        errors.push({ code: 'invalid-guillotine-cut', message: 'Invalid guillotine cut or kerf' }); continue;
       }
       const before = horizontal ? { ...region, height: node.at } : { ...region, width: node.at };
       const afterSpan = span - node.at - node.kerf;
       const after = horizontal ? { ...region, y: region.y + node.at + node.kerf, height: Math.max(0, afterSpan) } : { ...region, x: region.x + node.at + node.kerf, width: Math.max(0, afterSpan) };
-      visit(node.before, before); visit(node.after, after);
+      stack.push({ node: node.after, region: after }, { node: node.before, region: before });
+      }
     };
     visit(plan.cutTree, bounds);
     const unmatched = [...plan.placements];

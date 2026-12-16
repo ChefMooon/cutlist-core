@@ -12,6 +12,7 @@ Format based on Keep a Changelog.
 
 ### Fixed
 
+- Sheet strip construction, verification, cut counting, and compact result serialization now handle thousands of pieces without exhausting the call stack.
 - Board packing no longer strands a piece when a purchase limit allows a different split of the same pieces.
 - Board stock-order search stops generating orders at the 720 cap instead of building every ordered pair first, avoiding large memory use with hundreds of stocks.
 - Board stock selection prefers a verifiable cross-section over an unknown fit at equal cost and placement.
