@@ -59,11 +59,7 @@ describe('F9 sheet cut-tree depth', () => {
 
   it('measures counting a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
     const plan = chain(10000);
-    try {
-      expect(measured('cutCount 9999-cut chain', () => cutCount(plan.cutTree))).toBe(9999);
-    } catch (error) {
-      if (!(error instanceof RangeError) || error.message !== 'Maximum call stack size exceeded') throw error;
-    }
+    expect(measured('cutCount 9999-cut chain', () => cutCount(plan.cutTree))).toBe(9999);
   });
 
   it('serializes a hand-built 9999-cut chain', { timeout: 60_000 }, () => {
