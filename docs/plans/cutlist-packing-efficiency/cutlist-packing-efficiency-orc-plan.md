@@ -1,24 +1,24 @@
 ---
 name: cutlist-packing-efficiency
 type: orc-plan
-status: BLOCKED
+status: COMPLETED
 source_brainstorm: docs/plans/cutlist-packing-efficiency/cutlist-packing-efficiency-orc-brainstorm.md
 planner: antigravity:claude-sonnet-5-5-medium/medium
 implementer: codex gpt-6.1-terra medium
-dispatch: ctx_0215bcf5ba93
+dispatch: ctx_7ac0e06c2b44
 created: 2026-12-12
-phases: 1/5
+phases: 5/5
 size: M
 files: 9
 plan_time: pending
 plan_usage: pending
-review: none
-reviewer: n/a
-review_rounds: 0
-findings: 0
-fixed: 0
+review: fixed
+reviewer: antigravity/gemini-4-hydrogen
+review_rounds: 2
+findings: 1
+fixed: 1
 dropped: 0
-fix_cats: {}
+fix_cats: {test: 1}
 fix_roots: {}
 ---
 
@@ -166,6 +166,7 @@ None.
 5. **F5 bounds.** Redistribution only considers the first 16 earlier bins and unions up to 14 pieces; larger cases fall back to today's truncation. The bounds are constants in `src/board.ts` and can be raised if benchmarks show room.
 6. Interaction with `cutlist-verification-and-selection` P2 (`unknownFits` ranking): rebalanced bins use the same stock, so they do not change unknown-fit counts; still run `tests/board.mixing.test.ts` after P4.
 7. Line numbers from the review (commit `97ad164`) will be stale after the numeric-integrity work.
+8. **Owner decision on F9 serialization (2026-12-15, via Gina item 481): option (b), an iterative serializer** ("Go with the iterative serializer"). This overrides Design decision 4's line that P2 does not invent a serializer: P2 adds an iterative serializer for the result JSON (`formatResultJson` path), byte-identical to native `JSON.stringify` for existing inputs. The guillotine `pack` and `replaceTree` overflow stays out of scope and is recorded as a finding in `docs/optimizer-notes.md`.
 
 ### ADR candidates
 none (`docs/decisions/` does not exist).
@@ -187,5 +188,14 @@ P2 and P5 not run (on hold). Plan status stays BLOCKED.
 
 ### 4. Review (2026-12-15)
 Reviewer antigravity/gemini-4-hydrogen medium (dispatch ctx_d4764c05114e) reviewed 0162863..HEAD: VERDICT clean, no findings; reran board/vectors/project tests (103 passed) and typecheck. Not reviewed: benchmark, board.performance, pools-allocation, project.noworse (coordinator ran those). cost: stage=review harness=antigravity model=gemini-4-hydrogen/medium usage=Gemini five-hour +2%.
+
+### 5. Resumed: P2 and P5 (2026-12-15)
+Owner decision via Gina (item 481): option (b), iterative serializer for P2 (see Risks and open questions 8). Run only P2 then P5, serially. Implementer codex/gpt-6.1-terra medium, reviewer antigravity/gemini-4-hydrogen. Codex session 58% at start. No Astra.
+
+### 6. P2 done and committed (2026-12-16)
+P2 (F9) committed 4596056 by codex/gpt-6.1-terra medium (dispatch ctx_7ac0e06c2b44, fix round ctx_987d1fc3296d), Luna luna_phase_2 and luna_fix_2. Serializer: native JSON.stringify first, iterative fallback on call-stack RangeError. Decision: deep chain proven with compact output (indent 0); pretty indentation at depth 9999 exceeds the JS string limit (native too). 3 it.fails flipped. Coordinator re-ran depth, output.iterative, sheet, vectors, scoring (81 passed), typecheck, benchmark: pass; no golden vector changed. Guillotine pack/replaceTree overflow recorded in docs/optimizer-notes.md, unfixed.
+
+### 7. P5 done, reviewed, plan complete (2026-12-16)
+P5 (F4) committed 944f77a by codex/gpt-6.1-terra (dispatch ctx_8d312c1c6a83, terra_phase_5 low). No golden vector, benchmark baseline or sheet baseline moved. Hydrogen review (ctx_3e080e0f5202) of P2+P5: fixes-needed, 1 minor (F1, cutCount test swallowed RangeError); fixed by Codex (ctx_5fb1a3d52909), committed separately, short re-review clean (ctx_fb54b071e632). Final npm test, typecheck, build passed. P1, P3, P4 earlier. Status COMPLETED. Hosted CI pending.
 
 <!-- run-log-end -->
