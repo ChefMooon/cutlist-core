@@ -1,0 +1,104 @@
+{
+  "description": "Uses the owned sheet and one allowed purchase to fulfill quantity two.",
+  "input": {
+    "parts": [
+      {
+        "id": "a",
+        "name": "a",
+        "length": 10,
+        "width": 10,
+        "quantity": 2
+      }
+    ],
+    "stock": [
+      {
+        "id": "s",
+        "name": "s",
+        "length": 10,
+        "width": 10,
+        "price": 7,
+        "ownedQuantity": 1,
+        "quantityLimit": 1
+      }
+    ],
+    "kerf": 0,
+    "trim": 0,
+    "layout": "cheapest"
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "s",
+        "stockCount": 1,
+        "ownedUsed": 1,
+        "cost": 0,
+        "usedArea": 100,
+        "wasteArea": 0,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "a",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 10,
+              "height": 10
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "part",
+          "partId": "a",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 10,
+            "height": 10
+          },
+          "rotated": false
+        },
+        "offcuts": []
+      },
+      {
+        "stockId": "s",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 7,
+        "usedArea": 100,
+        "wasteArea": 0,
+        "layout": "strips",
+        "placements": [
+          {
+            "partId": "a",
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 10,
+              "height": 10
+            },
+            "rotated": false
+          }
+        ],
+        "cutTree": {
+          "type": "part",
+          "partId": "a",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 10,
+            "height": 10
+          },
+          "rotated": false
+        },
+        "offcuts": []
+      }
+    ],
+    "warnings": [],
+    "totalCost": 7,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}
