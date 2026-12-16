@@ -1,13 +1,13 @@
 ---
 name: cutlist-skip-exhausted-sheet-stock
 type: orc-plan
-status: APPROVED
+status: STOPPED
 source_brainstorm: none
 planner: gpt-6.3-astra/low
-implementer: none
-dispatch: none
+implementer: codex gpt-6.1-terra medium
+dispatch: ctx_37cf4d30c582
 created: 2026-12-14
-phases: 0/2
+phases: 1/2
 size: S
 files: 2
 plan_time: pending
@@ -93,4 +93,11 @@ On Node 22 with dependencies installed, run commands serially. Run `npm run type
 None. Approval and implementation remain separate. No release, publishing or vault changes.
 
 ## Run log
+### 2. Implementer started (2026-12-16)
+Re-checked against dev 1b0ce06: group 3 (cutlist-packing-efficiency) completed, runGreedy at src/sheet.ts:133 matches the plan; no conflict. Requested implementer: codex gpt-6.1-terra medium; reviewer antigravity gemini-4-hydrogen. Pre-start usage: codex session 27%, weekly 48%. Run in two stages: P1 then P2, one commit each after review.
+### 3. P1 implementer report and fix round (2026-12-16)
+STATUS partial then fixed. FILES: tests/sheet.test.ts (4 new tests). CHECKS: focused vitest pass, typecheck pass, full suite 233 pass (agent report), git diff --check pass. Inspector counts (pack/packStrips/isValidPacked/verifySheetPlan, control to stress): legacy cheapest 10/10/20/21 to 210/210/420/421; legacy simplestCuts 0/10/10/11 to 0/210/210/211; best cheapest 30/20/50/52 to 630/420/1050/1052; best simplestCuts 0/20/20/22 to 0/420/420/422; stress cost 70, verified. Fix round: owned zero-limit fixture now priced 5 (plan step 1). Luna runtime model unverified (requested gpt-6-luna low).
+cost: stage=implement harness=codex model=gpt-6.1-terra/medium time=n/a usage=n/a
+### 4. P1 review and commit; P2 stopped (2026-12-16)
+Hydrogen (antigravity gemini-4-hydrogen high, dispatch ctx_04bb5746b7cf) reviewed P1: clean. P1 committed as 39f4b81. P2 started (ctx_c22605daf8cc) but coordinator ordered a wind-down before its checks and parity replay ran; worker stopped, partial src/sheet.ts edit (3 insertions, 1 deletion) reverted. Resume at P2 from 39f4b81 with a fresh Codex dispatch. Codex usage at stop: session 56%, weekly 52%.
 <!-- run-log-end -->
