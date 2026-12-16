@@ -155,8 +155,10 @@ function runGreedy(problem: SheetProblem, compare: CandidateCompare, horizontal:
     const candidates = stocks.flatMap(stock => {
       const u = used.get(stock.id) ?? { owned: 0, bought: 0 };
       const price = priceOf(stock);
+      const eligible = u.owned < (stock.ownedQuantity ?? 0)
+        || (price !== undefined && (stock.quantityLimit === undefined || u.bought < stock.quantityLimit));
+      if (!eligible) return [];
       const marginalCost = u.owned < (stock.ownedQuantity ?? 0) ? 0 : price ?? Number.POSITIVE_INFINITY;
-      if (price === undefined && u.owned >= (stock.ownedQuantity ?? 0)) return [];
       const makeCandidate = (packed: Packed | undefined, layout: SheetPlan['layout']): Candidate | undefined => {
         if (!packed || !isValidPacked(problem, stock, packed, layout)) return undefined;
         return { stock, packed, layout, count: packed.placements.length, price, marginalCost };
@@ -175,7 +177,7 @@ function runGreedy(problem: SheetProblem, compare: CandidateCompare, horizontal:
       return candidates;
     });
     candidates.sort(compare);
-    const selected=candidates.find(c=>{const u=used.get(c.stock.id)??{owned:0,bought:0};return u.owned+u.bought<(c.stock.ownedQuantity??0)+(c.price===undefined?0:c.stock.quantityLimit??Number.MAX_SAFE_INTEGER);});
+    const selected=candidates[0];
     if(!selected){if(remaining.some(i=>stocks.some(s=>fitsSheet(i.part,s,problem.trim)))){if(stocks.some(s=>priceOf(s)===undefined&&s.quantityLimit!==0&&(used.get(s.id)?.owned??0)>=(s.ownedQuantity??0)&&remaining.some(i=>fitsSheet(i.part,s,problem.trim))))warnings.push({code:'missing-price',message:'Sheet stock requires a positive price or remaining owned quantity'});warnings.push({code:'capacity',message:'Available owned and limited sheet quantities are insufficient'});}break;}
     const u=used.get(selected.stock.id)??{owned:0,bought:0};const ownedUsed=u.owned<(selected.stock.ownedQuantity??0)?1:0;if(ownedUsed)u.owned++;else u.bought++;used.set(selected.stock.id,u);
     const placedCounts=new Map<string,number>();for(const p of selected.packed.placements)placedCounts.set(p.partId,(placedCounts.get(p.partId)??0)+1);
