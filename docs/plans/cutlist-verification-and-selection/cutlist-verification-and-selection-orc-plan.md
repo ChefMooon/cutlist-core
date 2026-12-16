@@ -1,24 +1,24 @@
 ---
 name: cutlist-verification-and-selection
 type: orc-plan
-status: APPROVED
+status: COMPLETED
 source_brainstorm: docs/plans/cutlist-verification-and-selection/cutlist-verification-and-selection-orc-brainstorm.md
 planner: antigravity:claude-sonnet-5-5-medium/medium
-implementer: none
-dispatch: none
+implementer: codex gpt-6.1-terra/medium
+dispatch: ctx_9def36a04da5
 created: 2026-12-12
-phases: 0/2
+phases: 2/2
 size: M
 files: 9
 plan_time: pending
 plan_usage: pending
-review: none
-reviewer: n/a
-review_rounds: 0
-findings: 0
-fixed: 0
+review: fixed
+reviewer: antigravity/gemini-4-hydrogen
+review_rounds: 2
+findings: 2
+fixed: 2
 dropped: 0
-fix_cats: {}
+fix_cats: {test: 2}
 fix_roots: {}
 ---
 
@@ -103,5 +103,11 @@ none (`docs/decisions/` does not exist).
 Group `cutlist-numeric-integrity` (F1, F2, F7, F10) and group `cutlist-packing-efficiency` (F9, F4, F5, F8); deferred ideas (paired golden vectors, scoring tradeoff vector, skipping exhausted sheet stock); the board offcut gross-remainder rule; sheet code; any push, tag, publish or release.
 
 ## Run log
+
+### 1. Implementer started (2026-12-15)
+Requested: codex gpt-6.1-terra medium, phase by phase (coordinator commits each verified phase). Codex session 32% / weekly 33% before start. Reviewer: antigravity gemini-4-hydrogen.
+
+### 2. Completed (2026-12-15)
+P1 e08a111, P2 c7428d3 (codex terra; Luna/terra subagents), review fixes c1f4742. Hydrogen review: fixes-needed (F-1 major, F-2 minor, both test gaps), fixed, re-review clean. Checks: typecheck, full suite 184, build, pack dry-run pass. Codex session 32% -> 37%.
 
 <!-- run-log-end -->
