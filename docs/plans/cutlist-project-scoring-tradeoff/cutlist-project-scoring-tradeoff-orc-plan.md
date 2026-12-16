@@ -1,20 +1,20 @@
 ---
 name: cutlist-project-scoring-tradeoff
 type: orc-plan
-status: APPROVED
+status: COMPLETED
 source_brainstorm: none
 planner: gpt-6.3-astra/low
-implementer: none
-dispatch: none
+implementer: codex gpt-6.1-terra medium
+dispatch: ctx_36f2b86bad2a
 created: 2026-12-14
-phases: 0/1
+phases: 1/1
 size: S
 files: 2
-plan_time: pending
-plan_usage: pending
-review: none
-reviewer: n/a
-review_rounds: 0
+plan_time: n/a
+plan_usage: n/a
+review: clean
+reviewer: antigravity/gemini-4-hydrogen
+review_rounds: 1
 findings: 0
 fixed: 0
 dropped: 0
@@ -77,4 +77,13 @@ On Node 22 with dependencies installed, run commands serially. Run `npm run type
 None. Approval and implementation remain separate. No release, publishing or vault changes.
 
 ## Run log
+### 2. Implementer started (2026-12-16)
+codex gpt-6.1-terra medium requested (owner/coordinator pick); pre-start probe codex session 4%, weekly 44%. Reviewer: antigravity gemini-4-hydrogen.
+### 3. Implementer report (2026-12-16)
+STATUS done. P1 via luna_phase_1 (requested gpt-6-luna low). Files: vectors/board/scoring-tradeoff.json, vectors/project/scoring-tradeoff.json (11/3 standalone vs 12/2 project). Checks: focused 58 pass, typecheck, build, full suite 221, npm pack --dry-run, git diff --check pass; negative controls failed as intended. No deviations.
+cost: stage=implement harness=codex model=gpt-6.1-terra/medium time=~5m usage=+11% session (4% to 15%, includes other sessions)
+### 4. Review round 1 (2026-12-16)
+antigravity gemini-4-hydrogen/high: VERDICT clean, no findings; reran focused, typecheck and full suite (pass); build and pack not run by reviewer.
+### 5. Committed (2026-12-16)
+9d8a5a7 test: add paired board and project scoring tradeoff vectors (cost vs waste). Nothing pushed.
 <!-- run-log-end -->
