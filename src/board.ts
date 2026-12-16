@@ -45,6 +45,50 @@ function pack(pieces: Piece[], stock: BoardStock, kerf: number, trim: number): P
   return bins;
 }
 
+const MAX_REBALANCE_BINS = 16;
+const MAX_REBALANCE_PIECES = 14;
+
+function byPackOrder(a: Piece, b: Piece): number {
+  return b.length - a.length || compareIds(a.id, b.id);
+}
+
+// Internal module export for bounded-behavior tests; not re-exported from index.ts.
+export function rebalanceLastBin(bins: Piece[][], available: number, stock: BoardStock, kerf: number, trim: number): Piece[][] {
+  const original = bins;
+  const result = bins.map(bin => [...bin]);
+  while (result.length > available) {
+    const lastIndex = result.length - 1;
+    const last = result[lastIndex]!;
+    let rebalanced = false;
+    for (let i = 0; i < Math.min(lastIndex, MAX_REBALANCE_BINS) && !rebalanced; i++) {
+      for (let j = i + 1; j < Math.min(lastIndex, MAX_REBALANCE_BINS) && !rebalanced; j++) {
+        const union = [...result[i]!, ...result[j]!, ...last].sort(byPackOrder);
+        const count = union.length;
+        if (count > MAX_REBALANCE_PIECES) continue;
+        const twoBinMinimum = 2 * trim + union.reduce((sum, piece) => sum + piece.length, 0) + Math.max(0, count - 2) * kerf;
+        if (twoBinMinimum > 2 * stock.length) continue;
+        const limit = 2 ** (count - 1);
+        for (let mask = 1; mask < limit; mask++) {
+          const first: Piece[] = [union[0]!];
+          const second: Piece[] = [];
+          for (let index = 1; index < count; index++) {
+            ((mask & (2 ** (index - 1))) !== 0 ? second : first).push(union[index]!);
+          }
+          if (fits(first, stock, kerf, trim) && fits(second, stock, kerf, trim)) {
+            result[i] = first;
+            result[j] = second;
+            result.splice(lastIndex, 1);
+            rebalanced = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!rebalanced) return original;
+  }
+  return result;
+}
+
 export function permutations<T>(items: T[], limit = 720): T[][] {
   if (items.length > 5) {
     const bounded: T[][] = [];
@@ -91,14 +135,17 @@ function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Sel
   return { bins, plans, unplaced, unknownFits: unknownFits(bins), cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
 }
 
-function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): Selection {
+function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem, rebalance: boolean): Selection {
   let remaining = [...pieces];
   const result: Bin[] = [];
   for (const stock of order) {
     const unitPrice = priceOf(stock, problem);
     const purchaseAllowance = unitPrice === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER);
     const available = (stock.ownedQuantity ?? 0) + purchaseAllowance;
-    const bins = pack(remaining, stock, problem.kerf, problem.trim).slice(0, available);
+    const packed = pack(remaining, stock, problem.kerf, problem.trim);
+    const bins = (rebalance && packed.length > available
+      ? rebalanceLastBin(packed, available, stock, problem.kerf, problem.trim)
+      : packed).slice(0, available);
     result.push(...bins.map(bin => ({ stock, pieces: bin })));
     const picked = new Set(bins.flat());
     remaining = remaining.filter(piece => !picked.has(piece));
@@ -188,9 +235,12 @@ function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardPro
   let legacy: Selection | undefined;
   const improved: Selection[] = [];
   for (const order of permutations(stocks)) {
-    const candidate = planForOrder(pieces, order, problem);
-    if (!legacy || isBetter(candidate, legacy)) legacy = candidate;
-    if (mode === 'best') improved.push(downgrade(candidate, stocks, problem));
+    const legacyCandidate = planForOrder(pieces, order, problem, false);
+    if (!legacy || isBetter(legacyCandidate, legacy)) legacy = legacyCandidate;
+    if (mode === 'best') {
+      const candidate = planForOrder(pieces, order, problem, true);
+      improved.push(downgrade(candidate, stocks, problem));
+    }
   }
   if (mode === 'legacy') return legacy!;
   improved.sort(rank);

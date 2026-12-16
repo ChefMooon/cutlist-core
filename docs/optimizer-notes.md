@@ -30,6 +30,10 @@ Sheets select trials by marginal cost per placed area. Benchmark costs changed:
 
 These were the only jobs with changed non-runtime metrics in this baseline.
 
+## Board redistribution
+
+In the improved run, when stock availability would truncate packed bins, the optimizer can redistribute the last bin into two earlier bins. It considers at most 16 earlier bins and unions of at most 14 pieces. If no valid split is found, it falls back to the existing truncation; legacy mode is unchanged.
+
 ## Rules to keep
 
 Keep the original algorithm: per material, a candidate must have no more

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { optimizeBoards, permutations } from '../src/board.js';
+import { optimizeBoards, optimizeBoardsMode, permutations, rebalanceLastBin } from '../src/board.js';
 
 function oldTraversal<T>(items: T[], limit = 720): T[][] {
   const orders: T[][] = [];
@@ -42,4 +42,85 @@ describe('board stock order packing', () => {
     expect(result.plans.map(plan => plan.stockId)).toEqual(['stock-200']);
     expect(result.totalCost).toBe(1);
   }, 20_000);
+});
+
+describe('board last-bin redistribution', () => {
+  const reproduction = {
+    stock: [{ id: 's', length: 10, price: 10, quantityLimit: 2 }],
+    parts: [
+      { id: 'six', length: 6, quantity: 1 },
+      { id: 'five', length: 5, quantity: 1 },
+      { id: 'three', length: 3, quantity: 1 },
+      { id: 'two', length: 2, quantity: 3 },
+    ],
+    kerf: 0,
+    trim: 0,
+  };
+
+  it('redistributes the last bin so a two-board limit places every piece', () => {
+    const result = optimizeBoards(reproduction);
+    expect(result.plans.map(plan => plan.cuts.map(cut => cut.length))).toEqual([[6, 2, 2], [5, 3, 2]]);
+    expect(result.totalCost).toBe(20);
+    expect(result.plans.reduce((sum, plan) => sum + plan.wasteLength, 0)).toBe(0);
+    expect(result.verification.valid).toBe(true);
+  });
+
+  it('keeps the legacy result unchanged', () => {
+    const result = optimizeBoardsMode(reproduction, 'legacy');
+    expect(result.plans.map(plan => plan.cuts.map(cut => cut.length))).toEqual([[6, 3], [5, 2, 2]]);
+    expect(result.warnings.map(warning => warning.code)).toContain('capacity');
+    expect(result.verification.valid).toBe(false);
+  });
+
+  it('falls back to truncation when no split can fit', () => {
+    const problem = {
+      stock: [{ id: 's', length: 100, price: 10, quantityLimit: 2 }],
+      parts: [{ id: 'p', length: 60, quantity: 3 }], kerf: 0, trim: 0,
+    };
+    const best = optimizeBoards(problem);
+    const legacy = optimizeBoardsMode(problem, 'legacy');
+    expect(best.plans).toEqual(legacy.plans);
+    expect(best.warnings.map(warning => warning.code)).toContain('capacity');
+  });
+
+  it('stays within owned plus purchase limits', () => {
+    const result = optimizeBoards({ ...reproduction, stock: [{ id: 's', length: 10, price: 10, ownedQuantity: 1, quantityLimit: 1 }] });
+    expect(result.plans).toHaveLength(2);
+    expect(result.plans.reduce((sum, plan) => sum + plan.stockCount, 0)).toBeLessThanOrEqual(2);
+    expect(result.plans.reduce((sum, plan) => sum + plan.ownedUsed, 0)).toBe(1);
+    expect(result.verification.valid).toBe(true);
+  });
+
+  it('respects kerf and trim while redistributing', () => {
+    const bins = [[{ id: 'six', length: 6 }], [{ id: 'five-a', length: 5 }], [{ id: 'five-b', length: 5 }]];
+    const stock = { id: 's', length: 11, price: 10 };
+    expect(rebalanceLastBin(bins, 2, stock, 0, 1)).toHaveLength(2);
+    expect(rebalanceLastBin(bins, 2, stock, 1, 1)).toBe(bins);
+  });
+
+  it('redistributes only when cross-section fits the stock', () => {
+    const bins = [
+      [{ id: 'six', length: 6, crossSection: { width: 7, thickness: 2 } }],
+      [{ id: 'five-a', length: 5 }],
+      [{ id: 'three', length: 3 }],
+    ];
+    const wide = { id: 'wide', length: 10, width: 8, thickness: 2, price: 10 };
+    const narrow = { id: 'narrow', length: 10, width: 4, thickness: 2, price: 10 };
+    expect(rebalanceLastBin(bins, 2, wide, 0, 0)).toHaveLength(2);
+    expect(rebalanceLastBin(bins, 2, narrow, 0, 0)).toBe(bins);
+  });
+
+  it('is deterministic', () => {
+    expect(optimizeBoards(reproduction)).toEqual(optimizeBoards(reproduction));
+  });
+
+  it('ignores a 15-piece union above the 14-piece cap', () => {
+    const bins = [
+      Array.from({ length: 5 }, (_, index) => ({ id: `a${index}`, length: 1 })),
+      Array.from({ length: 5 }, (_, index) => ({ id: `b${index}`, length: 1 })),
+      Array.from({ length: 5 }, (_, index) => ({ id: `c${index}`, length: 1 })),
+    ];
+    const result = rebalanceLastBin(bins, 2, { id: 's', length: 10, price: 10 }, 0, 0);
+    expect(result).toBe(bins);
+  });
 });
