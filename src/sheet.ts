@@ -7,7 +7,7 @@ type Open = { rect: Rect; tree: SheetCutTree };
 type Packed = { tree: SheetCutTree; placements: SheetPlan['placements']; offcuts: Rect[] };
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const priceOf = (stock: SheetStock): number | undefined => stock.price !== undefined && stock.price > 0 ? stock.price : undefined;
-const cutCount = (t: SheetCutTree): number => t.type === 'cut' ? 1 + cutCount(t.before) + cutCount(t.after) : 0;
+export const cutCount = (t: SheetCutTree): number => t.type === 'cut' ? 1 + cutCount(t.before) + cutCount(t.after) : 0;
 
 function computeSheetAreas(placements: SheetPlan['placements'], stock: SheetStock): { usedArea: number; wasteArea: number } | undefined {
   const usedAreaBig = placements.reduce((sum, p) => sum + BigInt(p.rect.width) * BigInt(p.rect.height), 0n);

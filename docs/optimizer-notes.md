@@ -47,6 +47,23 @@ Several first-draft tests passed with their feature broken. Check that each new
 test fails under a targeted mutation. One sheet test was masked by fallback to
 the original result when aggregate results were equal.
 
+### Stack depth (F9)
+
+Measured on Node.js v22.23.1 with stock `{ id: 's', width: 1, length: 10000,
+price: 1 }`, part `{ id: 'p', width: 1, length: 1, quantity: 10000,
+grainLocked: true }`, `kerf: 0`, `trim: 0`. The `simplestCuts` construction path
+threw `RangeError: Maximum call stack size exceeded` in `buildStrip`'s `cross`
+(55.0 ms in the final run); independent verification of the hand-built 9999-cut
+chain threw the same error in `visit` (12.2 ms); native `JSON.stringify` through
+`formatResultJson` threw the same error (132.7 ms); and the record-only
+`cheapest` guillotine probe threw it after 2006.3 ms. `cutCount` completed with
+9999 in the final run (5.2 ms), but overflowed in earlier runs (2.0 ms); its
+result varied between runs. No exact maximum depth was found. All cases were
+below their 60 s timeout. P2 is required for the construction and verifier
+overflows; it should make counting iterative as designed. Serialization also
+overflows; P2 does not add a custom serializer, so the coordinator must resolve
+the plan's serialization open question. The `cheapest` probe is out of scope.
+
 ## Still to try
 
 Guillotine split direction was deliberately left out of 0.1.1. Goal options
