@@ -33,9 +33,11 @@ These were the only jobs with changed non-runtime metrics in this baseline.
 ## Rules to keep
 
 Keep the original algorithm: per material, a candidate must have no more
-unplaced parts and no greater cost, and improve either, or reduce waste when
-both tie. At project level, unplaced, cost, board waste and sheet waste must
-all be no worse and at least one must improve. Compare integer quantities
+unplaced parts and no greater cost, and improve either. When both tie, board
+selections must not increase unknown section fits and must reduce unknown fits
+or waste; sheet selections must reduce waste. Board candidates rank by unplaced
+parts, cost, unknown section fits, waste, then plan count. At project level,
+unplaced, cost, board waste and sheet waste must all be no worse and at least one must improve. Compare integer quantities
 exactly; sheet cost per area uses BigInt cross multiplication. Every result
 carries independent verification, including failures.
 

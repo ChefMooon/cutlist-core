@@ -12,6 +12,47 @@ function checked(problem: BoardProblem) {
 }
 
 describe('board stock mixing', () => {
+  it('uses the known-fit stock over an unknown-fit stock at equal price', () => {
+    const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],
+      stock: [{ id: 'A', length: 10, price: 5 }, { id: 'B', length: 10, price: 5, width: 2, thickness: 2 }],
+      kerf: 0, trim: 0, unitsPerInch: 1 };
+    expect(checked(problem).plans[0].stockId).toBe('B');
+  });
+  it('keeps a known fit regardless of its stock id', () => {
+    for (const id of ['0-known', 'z-known']) {
+      const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],
+        stock: [{ id: 'A', length: 10, price: 5 }, { id, length: 10, price: 5, width: 2, thickness: 2 }], kerf: 0, trim: 0 };
+      expect(checked(problem).plans[0].stockId).toBe(id);
+    }
+  });
+  it('prefers a known replacement at equal cost even when it has more waste', () => {
+    const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],
+      stock: [{ id: 'A', length: 10, price: 5 }, { id: 'B', length: 11, price: 5, width: 2, thickness: 2 }], kerf: 0, trim: 0 };
+    expect(checked(problem).plans[0].stockId).toBe('B');
+  });
+  it('keeps unknown fits available and reports their verification failure', () => {
+    const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } }],
+      stock: [{ id: 'A', length: 10, price: 5 }], kerf: 0, trim: 0 };
+    const result = optimizeBoards(problem);
+    expect(result.plans[0].stockId).toBe('A');
+    expect(result.warnings.some(w => w.code === 'unverified-fit')).toBe(true);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors.some(e => e.code === 'cross-section-unverified')).toBe(true);
+  });
+  it('prioritizes lower cost and more placed pieces over known fit', () => {
+    const part = { id: 'p', length: 10, quantity: 1, crossSection: { width: 2, thickness: 2 } };
+    const stock = [{ id: 'A', length: 10, price: 4 }, { id: 'B', length: 10, price: 5, width: 2, thickness: 2, quantityLimit: 1 }];
+    expect(optimizeBoards({ parts: [part], stock, kerf: 0, trim: 0 }).plans[0].stockId).toBe('A');
+    const result = optimizeBoards({ parts: [{ ...part, quantity: 2 }], stock: [{ ...stock[0], price: 10 }, stock[1]], kerf: 0, trim: 0 });
+    expect(result.plans).toHaveLength(2);
+    expect(result.plans.some(p => p.stockId === 'A')).toBe(true);
+  });
+  it('preserves selection for parts without a cross section', () => {
+    const problem: BoardProblem = { parts: [{ id: 'p', length: 10, quantity: 1 }],
+      stock: [{ id: 'A', length: 10, price: 5 }, { id: 'B', length: 10, price: 5, width: 2, thickness: 2 }], kerf: 0, trim: 0 };
+    expect(checked(problem).plans[0].stockId).toBe('A');
+    expect(optimizeBoards(problem)).toEqual(optimizeBoardsMode(problem, 'legacy'));
+  });
   it('merges two bins after downgrading them to the cheaper stock', () => {
     const problem: BoardProblem = {
       parts: [{ id: '600', length: 600, quantity: 1 }, { id: '400a', length: 400, quantity: 1 },

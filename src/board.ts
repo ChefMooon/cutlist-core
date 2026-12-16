@@ -64,7 +64,12 @@ function permutations<T>(items: T[], limit = 720): T[][] {
 }
 
 type Bin = { stock: BoardStock; pieces: Piece[] };
-type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number; bins: Bin[] };
+type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number; unknownFits: number; bins: Bin[] };
+
+function unknownFits(bins: Bin[]): number {
+  return bins.reduce((sum, bin) => sum + bin.pieces.filter(piece =>
+    piece.crossSection && (bin.stock.width === undefined || bin.stock.thickness === undefined)).length, 0);
+}
 
 function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Selection {
   const counts = new Map<string, number>();
@@ -79,7 +84,7 @@ function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Sel
       offcuts: waste > 0 && waste >= (problem.minOffcut ?? 0) ? [waste] : [],
       cuts: pieces.map(part => ({ partId: part.id, length: part.length })) };
   });
-  return { bins, plans, unplaced, cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
+  return { bins, plans, unplaced, unknownFits: unknownFits(bins), cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
 }
 
 function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): Selection {
@@ -101,6 +106,7 @@ function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProble
 function isBetter(a: Selection, b: Selection): boolean {
   if (a.unplaced.length !== b.unplaced.length) return a.unplaced.length < b.unplaced.length;
   if (a.cost !== b.cost) return a.cost < b.cost;
+  if (a.unknownFits !== b.unknownFits) return a.unknownFits < b.unknownFits;
   return a.plans.length < b.plans.length;
 }
 
@@ -109,7 +115,7 @@ function waste(selection: Selection): number {
 }
 
 function rank(a: Selection, b: Selection): number {
-  return a.unplaced.length - b.unplaced.length || a.cost - b.cost || waste(a) - waste(b) || a.plans.length - b.plans.length;
+  return a.unplaced.length - b.unplaced.length || a.cost - b.cost || a.unknownFits - b.unknownFits || waste(a) - waste(b) || a.plans.length - b.plans.length;
 }
 
 function canUse(stock: BoardStock, count: number, problem: BoardProblem): boolean {
@@ -130,7 +136,7 @@ function targetOptions(bins: Bin[], removed: number[], pieces: Piece[], stocks: 
     const packed = pack(pieces, stock, problem.kerf, problem.trim);
     if (packed.length !== 1 || packed[0].length !== pieces.length) return [];
     return [{ stock, pieces: packed[0], cost: marginal(stock, count, problem) }];
-  }).sort((a, b) => a.cost - b.cost || a.stock.length - b.stock.length || compareIds(a.stock.id, b.stock.id));
+  }).sort((a, b) => a.cost - b.cost || unknownFits([a]) - unknownFits([b]) || a.stock.length - b.stock.length || compareIds(a.stock.id, b.stock.id));
 }
 
 function downgrade(selection: Selection, stocks: BoardStock[], problem: BoardProblem): Selection {
@@ -142,7 +148,8 @@ function downgrade(selection: Selection, stocks: BoardStock[], problem: BoardPro
       const next = [...bins];
       next[i] = { stock: target.stock, pieces: target.pieces };
       const candidate = materialize(next, selection.unplaced, problem);
-      if (candidate.cost < current.cost || (candidate.cost === current.cost && waste(candidate) < waste(current))) {
+      if (candidate.cost < current.cost || (candidate.cost === current.cost && (candidate.unknownFits < current.unknownFits ||
+        (candidate.unknownFits === current.unknownFits && waste(candidate) < waste(current))))) {
         bins[i] = next[i]!;
       }
     }
@@ -188,7 +195,8 @@ function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardPro
   candidates.sort(rank);
   const best = candidates[0];
   return best.unplaced.length <= legacy!.unplaced.length && best.cost <= legacy!.cost &&
-    (best.unplaced.length < legacy!.unplaced.length || best.cost < legacy!.cost || waste(best) < waste(legacy!)) ? best : legacy!;
+    (best.unplaced.length !== legacy!.unplaced.length || best.cost !== legacy!.cost || best.unknownFits <= legacy!.unknownFits) &&
+    (best.unplaced.length < legacy!.unplaced.length || best.cost < legacy!.cost || best.unknownFits < legacy!.unknownFits || waste(best) < waste(legacy!)) ? best : legacy!;
 }
 
 function emptyResult(warnings: PlanWarning[], verification: BoardResult['verification']): BoardResult {
@@ -253,7 +261,7 @@ export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best
   return { plans, warnings, totalCost: plans.reduce((sum, plan) => sum + plan.cost, 0), verification };
 }
 
-/** Packs board parts using deterministic first-fit decreasing and stock-mix search. It tries cheaper single-bin downgrades and compatible pair merges, then ranks by placed pieces, cost, waste, and plan count. An improved result replaces legacy only when it places at least as many pieces, costs no more, and improves placed count, cost, or waste; otherwise the exact legacy result is kept. Every result includes independent verification, which fails when any requested piece is missing. */
+/** Packs board parts using deterministic first-fit decreasing and stock-mix search. It tries cheaper single-bin downgrades and compatible pair merges, then ranks by placed pieces, cost, unknown cross-section fits, waste, and plan count. An improved result replaces legacy only when it places at least as many pieces, costs no more, and improves placed count, cost, unknown fits, or waste without increasing unknown fits when placed count and cost tie; otherwise the exact legacy result is kept. Every result includes independent verification, which fails when any requested piece is missing. */
 export function optimizeBoards(problem: BoardProblem): BoardResult {
   return optimizeBoardsMode(problem, 'best');
 }
