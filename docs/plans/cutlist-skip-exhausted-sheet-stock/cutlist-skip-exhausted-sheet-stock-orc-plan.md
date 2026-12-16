@@ -1,20 +1,20 @@
 ---
 name: cutlist-skip-exhausted-sheet-stock
 type: orc-plan
-status: STOPPED
+status: COMPLETED
 source_brainstorm: none
 planner: gpt-6.3-astra/low
 implementer: codex gpt-6.1-terra medium
-dispatch: ctx_37cf4d30c582
+dispatch: ctx_5c68e4ca8e65
 created: 2026-12-14
-phases: 1/2
+phases: 2/2
 size: S
 files: 2
 plan_time: pending
 plan_usage: pending
-review: none
-reviewer: n/a
-review_rounds: 0
+review: clean
+reviewer: antigravity/gemini-4-hydrogen
+review_rounds: 1
 findings: 0
 fixed: 0
 dropped: 0
@@ -100,4 +100,13 @@ STATUS partial then fixed. FILES: tests/sheet.test.ts (4 new tests). CHECKS: foc
 cost: stage=implement harness=codex model=gpt-6.1-terra/medium time=n/a usage=n/a
 ### 4. P1 review and commit; P2 stopped (2026-12-16)
 Hydrogen (antigravity gemini-4-hydrogen high, dispatch ctx_04bb5746b7cf) reviewed P1: clean. P1 committed as 39f4b81. P2 started (ctx_c22605daf8cc) but coordinator ordered a wind-down before its checks and parity replay ran; worker stopped, partial src/sheet.ts edit (3 insertions, 1 deletion) reverted. Resume at P2 from 39f4b81 with a fresh Codex dispatch. Codex usage at stop: session 56%, weekly 52%.
+### 5. Resumed at P2 (2026-12-16)
+Owner approval via Gina (item 474): Resume. Run status set back to IMPLEMENTING. Fresh Codex gpt-6.1-terra medium dispatch for P2 only from 39f4b81; reviewer antigravity gemini-4-hydrogen. Pre-start usage: codex session 0%, weekly 53%.
+Implementer started: codex gpt-6.1-terra medium, dispatch ctx_5c68e4ca8e65 (P2 only).
+### 6. P2 implementer report (2026-12-16)
+STATUS done. PHASES: P2 luna_phase_2 (gpt-6-luna medium requested, runtime unverified). FILES: src/sheet.ts (+6/-4: eligibility gate before packing, selection takes first sorted candidate). CHECKS (agent report): 7-file focused vitest 112 pass, typecheck, build, full suite 233, npm pack --dry-run, diff check and EOL pass; in-memory baseline parity and counts pass both modes and layouts, original fails count comparison, depletion verified, best keeps two final checks. DEVIATIONS: transient counters only; no lint script. Coordinator read the diff: matches plan.
+cost: stage=implement harness=codex model=gpt-6.1-terra/medium time=6m26s usage=+9% session, +1% weekly (Codex session 9%, weekly 54%)
+### 7. P2 review and commit (2026-12-16)
+Hydrogen (antigravity gemini-4-hydrogen high, dispatch ctx_8ba6c4151600) reviewed P2: clean, no findings; parity and counts verified by its own inspector replay vs 39f4b81. Coordinator re-ran typecheck, build, npm test (233 pass) and npm pack --dry-run (8 files): all pass. P2 committed as 756f03d (src/sheet.ts only). Codex at finish: session 9%, weekly 54%.
+cost: stage=review harness=antigravity model=gemini-4-hydrogen/high usage=n/a
 <!-- run-log-end -->
