@@ -3,6 +3,20 @@
   "version": "0.1.1",
   "description": "Pure TypeScript board and sheet cutlist optimizer with independent plan verification.",
   "license": "MIT",
+  "keywords": [
+    "cutlist",
+    "cut-list",
+    "optimizer",
+    "cutting-stock",
+    "woodworking",
+    "lumber",
+    "plywood",
+    "sheet-goods"
+  ],
+  "homepage": "https://github.com/ChefMooon/cutlist-core#readme",
+  "bugs": {
+    "url": "https://github.com/ChefMooon/cutlist-core/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ChefMooon/cutlist-core.git"
@@ -25,7 +39,9 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "docs/CODES.md"
+    "docs/BEHAVIOR.md",
+    "docs/CODES.md",
+    "docs/USAGE.md"
   ],
   "scripts": {
     "build": "tsup",
