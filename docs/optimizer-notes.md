@@ -32,13 +32,15 @@ These were the only jobs with changed non-runtime metrics in this baseline.
 
 ## Board redistribution
 
-In the improved run, when stock availability would truncate packed bins, the optimizer can redistribute the last bin into two earlier bins. It considers at most 16 earlier bins and unions of at most 14 pieces. If no valid split is found, it falls back to the existing truncation; legacy mode is unchanged.
+In the improved run, when stock availability would truncate packed bins, the optimizer can redistribute the last bin into two earlier bins. It considers at most 16 earlier bins and unions of at most 14 pieces. If no valid split is found, it falls back to the existing truncation; legacy mode is unchanged. It is skipped when nothing is available or the total length cannot fit the available boards, does not repeat splits of identical pieces or identical unions that already failed, and examines at most 200,000 splits (counting each bin pair and each split mask) per optimizer call.
 
 ## Horizontal-first sheet packing
 
 The improved run tries a horizontal-first guillotine layout and keeps it only
 when it packs strictly more area than the vertical-first layout for the same stock.
 Every candidate is independently verified; legacy and simplest-cuts runs are unchanged.
+Because this per-sheet choice can lose over a whole plan, a vertical-only improved
+run is also compared, and the horizontal run replaces it only when it is better.
 
 ## Rules to keep
 
@@ -47,7 +49,8 @@ unplaced parts and no greater cost, and improve either. When both tie, board
 selections must not increase unknown section fits and must reduce unknown fits
 or waste; sheet selections must reduce waste. Board candidates rank by unplaced
 parts, cost, unknown section fits, waste, then plan count. At project level,
-unplaced, cost, board waste and sheet waste must all be no worse and at least one must improve. Compare integer quantities
+unplaced, cost, board waste and sheet waste must all be no worse and at least one must improve,
+except that when unplaced and cost tie, fewer unknown section fits wins and more loses. Compare integer quantities
 exactly; sheet cost per area uses BigInt cross multiplication. Every result
 carries independent verification, including failures.
 

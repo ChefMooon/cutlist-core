@@ -13,6 +13,9 @@ Format based on Keep a Changelog.
 ### Fixed
 
 - Sheet optimizer now considers a horizontal-first guillotine layout and uses it when it fits more area on the same sheet.
+- Board planning with stock that cannot cover the parts no longer spends seconds on redistribution; split attempts are capped per optimizer call.
+- Sheet plans are no longer less complete or dearer than a vertical-only run when horizontal-first choices lose over the whole plan.
+- Project planning no longer returns a plan with unknown cross-section fits when a verifiable plan places as much at the same cost.
 - Sheet strip construction, verification, cut counting, and compact result serialization now handle thousands of pieces without exhausting the call stack.
 - Board packing no longer strands a piece when a purchase limit allows a different split of the same pieces.
 - Board stock-order search stops generating orders at the 720 cap instead of building every ordered pair first, avoiding large memory use with hundreds of stocks.
