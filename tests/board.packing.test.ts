@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { optimizeBoards, optimizeBoardsMode, permutations, rebalanceLastBin } from '../src/board.js';
+import { createSplitBudget, optimizeBoards, optimizeBoardsMode, permutations, rebalanceLastBin } from '../src/board.js';
 
 function oldTraversal<T>(items: T[], limit = 720): T[][] {
   const orders: T[][] = [];
@@ -122,5 +122,55 @@ describe('board last-bin redistribution', () => {
     ];
     const result = rebalanceLastBin(bins, 2, { id: 's', length: 10, price: 10 }, 0, 0);
     expect(result).toBe(bins);
+  });
+});
+
+describe('board redistribution work limit', () => {
+  const unreachable = (owned: number) => ({
+    parts: [{ id: 'p', length: 150, quantity: 121 }],
+    stock: [
+      { id: 'buy', length: 2000, price: 500 },
+      ...Array.from({ length: owned }, (_, index) => ({ id: `own-${index}`, length: 1000 + index, ownedQuantity: 3 })),
+    ],
+    kerf: 3,
+    trim: 0,
+  });
+
+  it.each([[1, 4000], [2, 3500], [3, 3000], [4, 2000]])('spends no split work on unreachable targets with %i short owned stocks', (owned, cost) => {
+    const budget = createSplitBudget();
+    const result = optimizeBoardsMode(unreachable(owned), 'best', budget);
+    expect(result.totalCost).toBe(cost);
+    expect(result.verification.valid).toBe(true);
+    expect(budget.used).toBe(0);
+  }, 120_000);
+
+  const pairs = (length: number, count: number) =>
+    Array.from({ length: count }, (_, index) => [{ id: `p${index}`, length }]);
+
+  it('skips when nothing is available or the total length cannot fit', () => {
+    const stock = { id: 's', length: 11, price: 1 };
+    for (const [available, kerf] of [[0, 0], [2, 1]] as const) {
+      const bins = pairs(5, 6);
+      const budget = createSplitBudget();
+      expect(rebalanceLastBin(bins, available, stock, kerf, 0, budget)).toBe(bins);
+      expect(budget.used).toBe(0);
+    }
+  });
+
+  it('tries identical bin pairs only once', () => {
+    // Seven pieces of 4 cannot share three boards of 10, although their total length allows it.
+    const bins = [[...pairs(4, 2).flat()], [...pairs(4, 2).flat()], [...pairs(4, 2).flat()], [{ id: 'last', length: 4 }]];
+    const budget = createSplitBudget();
+    expect(rebalanceLastBin(bins, 3, { id: 's', length: 10, price: 1 }, 0, 0, budget)).toBe(bins);
+    // Three bin pairs examined, and the 15 splits of their shared five-piece union examined once.
+    expect(budget.used).toBe(18);
+  });
+
+  it('stops at the split limit and returns the packed bins', () => {
+    const bins = [[{ id: 'six', length: 6 }], [{ id: 'five', length: 5 }], [{ id: 'four', length: 4 }]];
+    const exhausted = createSplitBudget(1);
+    expect(rebalanceLastBin(bins, 2, { id: 's', length: 10, price: 1 }, 0, 0, exhausted)).toBe(bins);
+    expect(exhausted.used).toBe(1);
+    expect(rebalanceLastBin(bins, 2, { id: 's', length: 10, price: 1 }, 0, 0)).toHaveLength(2);
   });
 });

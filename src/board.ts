@@ -47,14 +47,30 @@ function pack(pieces: Piece[], stock: BoardStock, kerf: number, trim: number): P
 
 const MAX_REBALANCE_BINS = 16;
 const MAX_REBALANCE_PIECES = 14;
+// Split attempts allowed per optimizer call. A count, never a clock, keeps results deterministic.
+const MAX_SPLIT_ATTEMPTS = 200_000;
+
+// Internal work counter shared by every rebalance in one optimizer call; not re-exported from index.ts.
+export type SplitBudget = { used: number; readonly limit: number; readonly failed: Set<string> };
+
+export function createSplitBudget(limit = MAX_SPLIT_ATTEMPTS): SplitBudget {
+  return { used: 0, limit, failed: new Set() };
+}
 
 function byPackOrder(a: Piece, b: Piece): number {
   return b.length - a.length || compareIds(a.id, b.id);
 }
 
 // Internal module export for bounded-behavior tests; not re-exported from index.ts.
-export function rebalanceLastBin(bins: Piece[][], available: number, stock: BoardStock, kerf: number, trim: number): Piece[][] {
+export function rebalanceLastBin(bins: Piece[][], available: number, stock: BoardStock, kerf: number, trim: number, budget = createSplitBudget()): Piece[][] {
   const original = bins;
+  if (available < 1) return original;
+  if (bins.length > available) {
+    // Every piece must end up in `available` bins, so their total length is a lower bound.
+    const pieces = bins.flat();
+    const needed = available * trim + pieces.reduce((sum, piece) => sum + piece.length, 0) + (pieces.length - available) * kerf;
+    if (needed > available * stock.length) return original;
+  }
   const result = bins.map(bin => [...bin]);
   while (result.length > available) {
     const lastIndex = result.length - 1;
@@ -67,8 +83,19 @@ export function rebalanceLastBin(bins: Piece[][], available: number, stock: Boar
         if (count > MAX_REBALANCE_PIECES) continue;
         const twoBinMinimum = 2 * trim + union.reduce((sum, piece) => sum + piece.length, 0) + Math.max(0, count - 2) * kerf;
         if (twoBinMinimum > 2 * stock.length) continue;
+        if (budget.used >= budget.limit) return original;
+        budget.used++;
+        const keys = union.map(piece => `${piece.length},${piece.crossSection?.width},${piece.crossSection?.thickness}`);
+        const signature = `${stock.length},${stock.width},${stock.thickness}:${keys.join(';')}`;
+        if (budget.failed.has(signature)) continue;
+        // The nearest earlier identical piece, excluding union[0], which always stays in the first bin.
+        const twins = keys.map((key, index) => Math.max(0, keys.lastIndexOf(key, index - 1)));
         const limit = 2 ** (count - 1);
         for (let mask = 1; mask < limit; mask++) {
+          if (budget.used >= budget.limit) return original;
+          budget.used++;
+          // A split that takes a later identical piece but not its earlier twin repeats one already tried.
+          if (twins.some((twin, index) => twin > 0 && (mask & (2 ** (index - 1))) !== 0 && (mask & (2 ** (twin - 1))) === 0)) continue;
           const first: Piece[] = [union[0]!];
           const second: Piece[] = [];
           for (let index = 1; index < count; index++) {
@@ -82,6 +109,7 @@ export function rebalanceLastBin(bins: Piece[][], available: number, stock: Boar
             break;
           }
         }
+        if (!rebalanced) budget.failed.add(signature);
       }
     }
     if (!rebalanced) return original;
@@ -135,7 +163,7 @@ function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Sel
   return { bins, plans, unplaced, unknownFits: unknownFits(bins), cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
 }
 
-function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem, rebalance: boolean): Selection {
+function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem, budget?: SplitBudget): Selection {
   let remaining = [...pieces];
   const result: Bin[] = [];
   for (const stock of order) {
@@ -143,8 +171,8 @@ function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProble
     const purchaseAllowance = unitPrice === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER);
     const available = (stock.ownedQuantity ?? 0) + purchaseAllowance;
     const packed = pack(remaining, stock, problem.kerf, problem.trim);
-    const bins = (rebalance && packed.length > available
-      ? rebalanceLastBin(packed, available, stock, problem.kerf, problem.trim)
+    const bins = (budget && packed.length > available
+      ? rebalanceLastBin(packed, available, stock, problem.kerf, problem.trim, budget)
       : packed).slice(0, available);
     result.push(...bins.map(bin => ({ stock, pieces: bin })));
     const picked = new Set(bins.flat());
@@ -231,14 +259,14 @@ function mergePairs(selection: Selection, stocks: BoardStock[], problem: BoardPr
   return materialize(bins, selection.unplaced, problem);
 }
 
-function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem, mode: 'legacy' | 'best'): Selection {
+function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem, mode: 'legacy' | 'best', budget: SplitBudget): Selection {
   let legacy: Selection | undefined;
   const improved: Selection[] = [];
   for (const order of permutations(stocks)) {
-    const legacyCandidate = planForOrder(pieces, order, problem, false);
+    const legacyCandidate = planForOrder(pieces, order, problem);
     if (!legacy || isBetter(legacyCandidate, legacy)) legacy = legacyCandidate;
     if (mode === 'best') {
-      const candidate = planForOrder(pieces, order, problem, true);
+      const candidate = planForOrder(pieces, order, problem, budget);
       improved.push(downgrade(candidate, stocks, problem));
     }
   }
@@ -257,7 +285,7 @@ function emptyResult(warnings: PlanWarning[], verification: BoardResult['verific
   return { plans: [], warnings, totalCost: 0, verification };
 }
 
-export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best'): BoardResult {
+export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best', budget = createSplitBudget()): BoardResult {
   const inputErrors = validateBoardProblem(problem);
   if (inputErrors.length) {
     return emptyResult(inputErrors.map(item => ({ code: 'invalid-input', message: item.message, ...(item.partId ? { partId: item.partId } : {}) })), { valid: false, errors: inputErrors });
@@ -289,7 +317,7 @@ export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best
       part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
     for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section`, partId: part.id });
     const oversizedIds = new Set(oversized.map(part => part.id));
-    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem, mode);
+    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem, mode, budget);
     plans = selection.plans;
     if (selection.unplaced.length > 0) {
       if (stocks.some(stock => priceOf(stock, problem) === undefined && stock.quantityLimit !== 0 &&
