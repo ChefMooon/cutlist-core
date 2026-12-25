@@ -144,6 +144,12 @@ function sheetWaste(result: ProjectResult): bigint {
     ? material.result.plans.reduce((waste, plan) => waste + BigInt(plan.wasteArea), 0n) : 0n), 0n);
 }
 
+// The board verifier reports one error per cut placed on stock with an unknown cross-section.
+function projectUnknownFits(result: ProjectResult): number {
+  return result.materials.reduce((sum, material) =>
+    sum + material.result.verification.errors.filter(error => error.code === 'cross-section-unverified').length, 0);
+}
+
 export function optimizeProject(problem: ProjectProblem): ProjectResult {
   const legacy = runProject(problem, 'legacy');
   // The comparison walks material inputs, so preserve validation failures
@@ -156,6 +162,11 @@ export function optimizeProject(problem: ProjectProblem): ProjectResult {
   const newBoardWaste = boardWaste(best);
   const oldSheetWaste = sheetWaste(legacy);
   const newSheetWaste = sheetWaste(best);
+  // Unknown cross-section fits rank after unplaced parts and cost, ahead of waste.
+  if (newUnplaced === oldUnplaced && best.totalCost === legacy.totalCost) {
+    const unknownChange = projectUnknownFits(best) - projectUnknownFits(legacy);
+    if (unknownChange !== 0) return unknownChange < 0 ? best : legacy;
+  }
   const noWorse = newUnplaced <= oldUnplaced
     && best.totalCost <= legacy.totalCost
     && newBoardWaste <= oldBoardWaste
