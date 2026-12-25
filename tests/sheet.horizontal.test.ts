@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { optimizeSheets, optimizeSheetsMode } from '../src/sheet.js';
-import type { SheetProblem } from '../src/types.js';
+import type { SheetProblem, SheetResult } from '../src/types.js';
 
 const problem: SheetProblem = {
   stock: [{ id: 's', width: 10, length: 10, price: 10 }],
@@ -106,3 +106,38 @@ describe('horizontal-first sheet packing', () => {
   });
 });
 
+
+describe('horizontal-first against vertical-only', () => {
+  const placed = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.placements.length, 0);
+
+  it('keeps the vertical-only plan when horizontal-first buys a dearer sheet later', () => {
+    const problem: SheetProblem = {
+      stock: [
+        { id: 's0', length: 15, width: 10, price: 4, quantityLimit: 1 },
+        { id: 's1', length: 21, width: 20, price: 8, quantityLimit: 2 },
+      ],
+      parts: [{ id: 'p', length: 6, width: 3, quantity: 4 }],
+      kerf: 0, trim: 2,
+    };
+    const result = optimizeSheets(problem);
+    expect(result.verification.valid).toBe(true);
+    expect(placed(result)).toBe(4);
+    expect(result.totalCost).toBe(8);
+  });
+
+  it('is never less complete, or dearer when equally complete, than vertical-only over seeded problems', () => {
+    let seed = 8;
+    const random = (n: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 0x100000000 * n); };
+    for (let i = 0; i < 300; i++) {
+      const problem: SheetProblem = {
+        parts: Array.from({ length: 1 + random(4) }, (_, j) => ({ id: `p${j}`, width: 2 + random(9), length: 2 + random(9), quantity: 1 + random(4), grainLocked: random(2) === 0 })),
+        stock: Array.from({ length: 2 + random(2) }, (_, j) => ({ id: `s${j}`, width: 10 + random(15), length: 10 + random(15), price: 1 + random(12), quantityLimit: 1 + random(3) })),
+        kerf: random(2), trim: random(3),
+      };
+      const vertical = optimizeSheetsMode(problem, 'vertical');
+      const best = optimizeSheets(problem);
+      expect(placed(best), `problem ${i}`).toBeGreaterThanOrEqual(placed(vertical));
+      if (placed(best) === placed(vertical)) expect(best.totalCost, `problem ${i}`).toBeLessThanOrEqual(vertical.totalCost);
+    }
+  });
+});

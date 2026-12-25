@@ -188,15 +188,20 @@ function runGreedy(problem: SheetProblem, compare: CandidateCompare, horizontal:
   const totalCost=plans.reduce((s,p)=>s+p.cost,0);const verification:VerificationResult=verifySheetPlan(problem,plans);verification.errors.filter(e => e.code !== 'missing-width' && e.code !== 'missing-length').forEach(e=>warnings.push({code:'invalid-plan',message:e.message,...(e.partId?{partId:e.partId}:{})}));return{plans,warnings,totalCost,verification};
 }
 
-export function optimizeSheetsMode(problem: SheetProblem, mode: 'legacy' | 'best'): SheetResult {
+// 'vertical' omits the horizontal-first candidate; it is exported through this function for regression tests only.
+export function optimizeSheetsMode(problem: SheetProblem, mode: 'legacy' | 'vertical' | 'best'): SheetResult {
   const legacy = runGreedy(problem, legacyCompare, false);
   if (mode === 'legacy') return legacy;
-  const best = runGreedy(problem, areaCompare, true);
   const placed = (result: SheetResult) => result.plans.reduce((sum, plan) => sum + plan.placements.length, 0);
   const waste = (result: SheetResult): bigint => result.plans.reduce((sum, plan) => sum + BigInt(plan.wasteArea), 0n);
-  const oldPlaced = placed(legacy), newPlaced = placed(best);
-  return newPlaced >= oldPlaced && best.totalCost <= legacy.totalCost
-    && (newPlaced > oldPlaced || best.totalCost < legacy.totalCost || waste(best) < waste(legacy)) ? best : legacy;
+  const better = (current: SheetResult, candidate: SheetResult): SheetResult => {
+    const oldPlaced = placed(current), newPlaced = placed(candidate);
+    return newPlaced >= oldPlaced && candidate.totalCost <= current.totalCost
+      && (newPlaced > oldPlaced || candidate.totalCost < current.totalCost || waste(candidate) < waste(current)) ? candidate : current;
+  };
+  // The horizontal-first choice is made sheet by sheet, so it can lose overall to the vertical-only run.
+  const vertical = better(legacy, runGreedy(problem, areaCompare, false));
+  return mode === 'vertical' ? vertical : better(vertical, runGreedy(problem, areaCompare, true));
 }
 
 export function optimizeSheets(problem: SheetProblem): SheetResult {
