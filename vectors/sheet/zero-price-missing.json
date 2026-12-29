@@ -38,7 +38,7 @@
       },
       {
         "code": "invalid-plan",
-        "message": "Part quantity mismatch: panel-a",
+        "message": "Part quantity mismatch: Panel A",
         "partId": "panel-a"
       }
     ],
@@ -48,7 +48,7 @@
       "errors": [
         {
           "code": "part-quantity-mismatch",
-          "message": "Part quantity mismatch: panel-a",
+          "message": "Part quantity mismatch: Panel A",
           "partId": "panel-a"
         }
       ]

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { optimizeBoards } from '../src/board.js';
+import { formatResultJson } from '../src/output.js';
 import { verifyBoardPlan } from '../src/verify-board.js';
 import type { BoardProblem, BoardStock } from '../src/types.js';
 import { exactBoardCost, naiveBoardCost, type BaselinePiece } from './helpers/board-baselines.js';
@@ -277,10 +278,174 @@ describe('board optimizer contracts', () => {
     expect(noStock.warnings.map(warning => warning.code)).toEqual(['no-stock', 'invalid-plan', 'invalid-plan']);
     expect(noStock.verification.valid).toBe(false);
   });
+
+  it('fails validation for a board-foot price that overflows to Infinity', () => {
+    const overflow: BoardProblem = {
+      parts: [{ id: 'p', length: 1, quantity: 1 }],
+      stock: [{ id: 'overflow-stock', name: 'Expensive Board', length: 1, width: 1, thickness: 1, price: 1, priceBasis: 'board-foot' }],
+      kerf: 0,
+      trim: 0,
+      unitsPerInch: 1e-110,
+    };
+    const result = optimizeBoards(overflow);
+    expect(result.plans).toEqual([]);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toEqual([
+      { code: 'invalid-input', message: 'Price is not representable: Expensive Board' },
+    ]);
+    expect(result.warnings).toEqual([
+      { code: 'invalid-input', message: 'Price is not representable: Expensive Board' },
+    ]);
+
+    const multi = optimizeBoards({
+      ...overflow,
+      stock: [
+        overflow.stock[0]!,
+        { id: 'second-overflow', length: 1, width: 1, thickness: 1, price: 1, priceBasis: 'board-foot' },
+      ],
+    });
+    expect(multi.verification.errors).toEqual([
+      { code: 'invalid-input', message: 'Price is not representable: Expensive Board' },
+      { code: 'invalid-input', message: 'Price is not representable: second-overflow' },
+    ]);
+  });
+
+  it('serialized failed result contains no null cost', () => {
+    const overflow: BoardProblem = {
+      parts: [{ id: 'p', length: 1, quantity: 1 }],
+      stock: [{ id: 'overflow-stock', name: 'Expensive Board', length: 1, width: 1, thickness: 1, price: 1, priceBasis: 'board-foot' }],
+      kerf: 0,
+      trim: 0,
+      unitsPerInch: 1e-110,
+    };
+    const result = optimizeBoards(overflow);
+    const serialized = formatResultJson(result);
+    const parsed = JSON.parse(serialized) as { totalCost: unknown; plans: unknown[] };
+    expect(parsed.totalCost).toBe(0);
+    expect(parsed.plans).toEqual([]);
+    expect(serialized).not.toContain('null');
+  });
+
+  it('fails verification when total board cost exceeds safe integer range', () => {
+    const unitPrice = 3_002_399_751_580_331;
+    const largeTotal: BoardProblem = {
+      parts: [{ id: 'p', length: 100, quantity: 3 }],
+      stock: [{ id: 's', name: 'Pricey Board', length: 100, price: unitPrice }],
+      kerf: 0,
+      trim: 0,
+    };
+    const result = optimizeBoards(largeTotal);
+    expect(result.plans).toHaveLength(3);
+    expect(result.totalCost).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toEqual([
+      { code: 'cost-mismatch', message: 'Total cost is not a safe integer' },
+    ]);
+    expect(result.warnings).toEqual([
+      { code: 'invalid-plan', message: 'Total cost is not a safe integer' },
+    ]);
+  });
+
+  it('reports missing-price independently when verifyBoardPlan receives an unrepresentable board-foot price', () => {
+    const unrepresentable: BoardProblem = {
+      parts: [{ id: 'p', length: 1, quantity: 1 }],
+      stock: [{ id: 's', name: 'Expensive Board', length: 1, width: 1, thickness: 1, price: 1, priceBasis: 'board-foot' }],
+      kerf: 0,
+      trim: 0,
+      unitsPerInch: 1e-110,
+    };
+    const purchasedPlan = [
+      { stockId: 's', stockCount: 1, ownedUsed: 0, cost: 0, usedLength: 1, wasteLength: 0, offcuts: [], cuts: [{ partId: 'p', length: 1 }] },
+    ];
+    const purchasedResult = verifyBoardPlan(unrepresentable, purchasedPlan);
+    expect(purchasedResult.valid).toBe(false);
+    expect(purchasedResult.errors).toEqual([
+      { code: 'missing-price', message: 'Purchase price is not representable: Expensive Board' },
+    ]);
+
+    const ownedPlan = [
+      { stockId: 's', stockCount: 1, ownedUsed: 1, cost: 0, usedLength: 1, wasteLength: 0, offcuts: [], cuts: [{ partId: 'p', length: 1 }] },
+    ];
+    expect(verifyBoardPlan({ ...unrepresentable, stock: [{ ...unrepresentable.stock[0]!, ownedQuantity: 1 }] }, ownedPlan)).toEqual({
+      valid: true,
+      errors: [],
+    });
+  });
+
+  it('reports per-plan cost overflow in verifyBoardPlan', () => {
+    const unitPrice = 5_000_000_000_000_000;
+    const candidate: BoardProblem = {
+      parts: [{ id: 'p', length: 100, quantity: 1 }],
+      stock: [{ id: 's', name: 'Costly Board', length: 100, price: unitPrice }],
+      kerf: 0,
+      trim: 0,
+    };
+    const tampered = [
+      { stockId: 's', stockCount: 2, ownedUsed: 0, cost: 0, usedLength: 100, wasteLength: 0, offcuts: [], cuts: [{ partId: 'p', length: 100 }] },
+    ];
+    const verified = verifyBoardPlan(candidate, tampered);
+    expect(verified.valid).toBe(false);
+    expect(verified.errors).toContainEqual({ code: 'cost-mismatch', message: 'Cost is not a safe integer: Costly Board' });
+  });
+
+  it('uses part name when present and falls back to id in part-quantity-mismatch', () => {
+    const named = verifyBoardPlan(
+      { parts: [{ id: 'p', name: 'Rail', length: 100, quantity: 1 }], stock: [], kerf: 0, trim: 0 },
+      [],
+    );
+    expect(named.valid).toBe(false);
+    expect(named.errors).toEqual([
+      { code: 'part-quantity-mismatch', message: 'Part quantity mismatch: Rail', partId: 'p' },
+    ]);
+
+    const unnamed = verifyBoardPlan(
+      { parts: [{ id: 'p', length: 100, quantity: 1 }], stock: [], kerf: 0, trim: 0 },
+      [],
+    );
+    expect(unnamed.valid).toBe(false);
+    expect(unnamed.errors).toEqual([
+      { code: 'part-quantity-mismatch', message: 'Part quantity mismatch: p', partId: 'p' },
+    ]);
+  });
 });
 
 it('rejects a cut for a zero-quantity part', () => {
   const input = { ...problem, parts: [{ ...problem.parts[0]!, quantity: 1 }] };
   const plans = optimizeBoards(input).plans;
   expect(verifyBoardPlan({ ...input, parts: [{ ...input.parts[0]!, quantity: 0 }] }, plans).errors.map(e => e.code)).toContain('part-quantity-mismatch');
+});
+
+it('charges at least 1 per board for a tiny positive board-foot price and agrees across optimizer and verifier', () => {
+  const tinyPrice: BoardProblem = {
+    parts: [{ id: 'p', length: 10_000, quantity: 3 }],
+    stock: [{ id: 's', length: inch, width: inch, thickness: inch, price: 50, priceBasis: 'board-foot' }],
+    kerf: 0,
+    trim: 0,
+    unitsPerInch: inch,
+  };
+  const result = optimizeBoards(tinyPrice);
+  expect(result.verification.valid).toBe(true);
+  expect(result.warnings).toEqual([]);
+  expect(result.plans).toHaveLength(2);
+  expect(result.plans.map(plan => plan.cost)).toEqual([1, 1]);
+  expect(result.totalCost).toBe(2);
+
+  const zeroCostPlans = result.plans.map(plan => ({ ...plan, cost: 0 }));
+  const checked = verifyBoardPlan(tinyPrice, zeroCostPlans);
+  expect(checked.valid).toBe(false);
+  expect(checked.errors.map(error => error.code)).toContain('cost-mismatch');
+});
+
+it('keeps price 0 or missing unpurchasable for board-foot stock', () => {
+  const unpriced: BoardProblem = {
+    parts: [{ id: 'p', length: 10_000, quantity: 1 }],
+    stock: [{ id: 's', length: inch, width: inch, thickness: inch, price: 0, priceBasis: 'board-foot' }],
+    kerf: 0,
+    trim: 0,
+    unitsPerInch: inch,
+  };
+  const result = optimizeBoards(unpriced);
+  expect(result.plans).toEqual([]);
+  expect(result.verification.valid).toBe(false);
+  expect(result.warnings.map(warning => warning.code)).toContain('missing-price');
 });

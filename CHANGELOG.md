@@ -3,7 +3,34 @@
 All notable changes to this project are documented here.
 Format based on Keep a Changelog.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-29
+
+### Breaking
+
+- Inputs with sheet or part areas above the safe-integer limit, or with board-foot prices that cannot be represented as safe integers, now fail validation with `invalid-input` for the entire problem—even when the affected stock is unused. Non-safe-integer plan or total costs fail verification.
+- Exact rational half-tie rounding in `boardFootPrice` can change a calculated board price by 1, so plans stored from 0.1.x can fail verification with `cost-mismatch`. `boardFootPrice` now also throws `RangeError` when the rounded price exceeds the safe-integer limit, where 0.1.1 returned a number.
+- Optimizer plans and costs can differ from 0.1.x because of exact pricing, horizontal-first sheet layouts, last-bin redistribution, board split-attempt limits, and tie-break preference for verifiable cross-section fits.
+- `verifyProjectPools` now requires exactly one material result per problem material with matching `id` and `kind`; extra, missing, or mismatched-kind material results fail verification with `pool-total-mismatch`.
+- A positive board-foot price now always costs at least 1 per board in `boardFootPrice`, the board optimizer, and the board verifier, instead of rounding down to 0. A price of 0 or missing still means the stock cannot be bought.
+
+### Changed
+
+- Publishing now rejects tags whose commits are not contained in main.
+- Documented the dev-to-main pull request release flow after 0.1.1.
+
+### Fixed
+
+- Sheet optimizer now considers a horizontal-first guillotine layout and uses it when it fits more area on the same sheet.
+- Sheet guillotine packing now links open offcuts to their parent cut node instead of recursing in `replaceTree`, avoiding stack overflows on deep layouts.
+- Board planning with stock that cannot cover the parts no longer spends seconds on redistribution; split attempts are capped per optimizer call.
+- Sheet plans are no longer less complete or dearer than a vertical-only run when horizontal-first choices lose over the whole plan.
+- Project planning no longer returns a plan with unknown cross-section fits when a verifiable plan places as much at the same cost.
+- Sheet strip construction, verification, cut counting, and compact result serialization now handle thousands of pieces without exhausting the call stack.
+- Board packing no longer strands a piece when a purchase limit allows a different split of the same pieces.
+- Board stock-order search stops generating orders at the 720 cap instead of building every ordered pair first, avoiding large memory use with hundreds of stocks.
+- Board stock selection prefers a verifiable cross-section over an unknown fit at equal cost and placement.
+- Duplicated material results now fail project pool verification instead of hiding pooled use.
+- `part-quantity-mismatch` messages now use `part.name ?? part.id`.
 
 ## [0.1.1] - 2026-12-10
 

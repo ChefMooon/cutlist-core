@@ -1,5 +1,5 @@
 import type { BoardPart, BoardPlan, BoardProblem, BoardResult, BoardStock, PlanWarning } from './types.js';
-import { boardFootPrice } from './units.js';
+import { boardFootPriceExact } from './units.js';
 import { compareIds, validateBoardProblem } from './validate.js';
 import { verifyBoardPlan } from './verify-board.js';
 
@@ -8,7 +8,7 @@ type Piece = { id: string; length: number; crossSection?: { width: number; thick
 function priceOf(stock: BoardStock, problem: BoardProblem): number | undefined {
   if (stock.price === undefined || stock.price <= 0) return undefined;
   if (stock.priceBasis === 'board-foot') {
-    return boardFootPrice({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
+    return boardFootPriceExact({ length: stock.length, width: stock.width!, thickness: stock.thickness!, price: stock.price }, problem.unitsPerInch!);
   }
   return stock.price;
 }
@@ -45,13 +45,89 @@ function pack(pieces: Piece[], stock: BoardStock, kerf: number, trim: number): P
   return bins;
 }
 
-function permutations<T>(items: T[], limit = 720): T[][] {
+const MAX_REBALANCE_BINS = 16;
+const MAX_REBALANCE_PIECES = 14;
+// Split attempts allowed per optimizer call. A count, never a clock, keeps results deterministic.
+const MAX_SPLIT_ATTEMPTS = 200_000;
+
+// Internal work counter shared by every rebalance in one optimizer call; not re-exported from index.ts.
+export type SplitBudget = { used: number; readonly limit: number; readonly failed: Set<string> };
+
+export function createSplitBudget(limit = MAX_SPLIT_ATTEMPTS): SplitBudget {
+  return { used: 0, limit, failed: new Set() };
+}
+
+function byPackOrder(a: Piece, b: Piece): number {
+  return b.length - a.length || compareIds(a.id, b.id);
+}
+
+// Internal module export for bounded-behavior tests; not re-exported from index.ts.
+export function rebalanceLastBin(bins: Piece[][], available: number, stock: BoardStock, kerf: number, trim: number, budget = createSplitBudget()): Piece[][] {
+  const original = bins;
+  if (available < 1) return original;
+  if (bins.length > available) {
+    // Every piece must end up in `available` bins, so their total length is a lower bound.
+    const pieces = bins.flat();
+    const needed = available * trim + pieces.reduce((sum, piece) => sum + piece.length, 0) + (pieces.length - available) * kerf;
+    if (needed > available * stock.length) return original;
+  }
+  const result = bins.map(bin => [...bin]);
+  while (result.length > available) {
+    const lastIndex = result.length - 1;
+    const last = result[lastIndex]!;
+    let rebalanced = false;
+    for (let i = 0; i < Math.min(lastIndex, MAX_REBALANCE_BINS) && !rebalanced; i++) {
+      for (let j = i + 1; j < Math.min(lastIndex, MAX_REBALANCE_BINS) && !rebalanced; j++) {
+        const union = [...result[i]!, ...result[j]!, ...last].sort(byPackOrder);
+        const count = union.length;
+        if (count > MAX_REBALANCE_PIECES) continue;
+        const twoBinMinimum = 2 * trim + union.reduce((sum, piece) => sum + piece.length, 0) + Math.max(0, count - 2) * kerf;
+        if (twoBinMinimum > 2 * stock.length) continue;
+        if (budget.used >= budget.limit) return original;
+        budget.used++;
+        const keys = union.map(piece => `${piece.length},${piece.crossSection?.width},${piece.crossSection?.thickness}`);
+        const signature = `${stock.length},${stock.width},${stock.thickness}:${keys.join(';')}`;
+        if (budget.failed.has(signature)) continue;
+        // The nearest earlier identical piece, excluding union[0], which always stays in the first bin.
+        const twins = keys.map((key, index) => Math.max(0, keys.lastIndexOf(key, index - 1)));
+        const limit = 2 ** (count - 1);
+        for (let mask = 1; mask < limit; mask++) {
+          if (budget.used >= budget.limit) return original;
+          budget.used++;
+          // A split that takes a later identical piece but not its earlier twin repeats one already tried.
+          if (twins.some((twin, index) => twin > 0 && (mask & (2 ** (index - 1))) !== 0 && (mask & (2 ** (twin - 1))) === 0)) continue;
+          const first: Piece[] = [union[0]!];
+          const second: Piece[] = [];
+          for (let index = 1; index < count; index++) {
+            ((mask & (2 ** (index - 1))) !== 0 ? second : first).push(union[index]!);
+          }
+          if (fits(first, stock, kerf, trim) && fits(second, stock, kerf, trim)) {
+            result[i] = first;
+            result[j] = second;
+            result.splice(lastIndex, 1);
+            rebalanced = true;
+            break;
+          }
+        }
+        if (!rebalanced) budget.failed.add(signature);
+      }
+    }
+    if (!rebalanced) return original;
+  }
+  return result;
+}
+
+export function permutations<T>(items: T[], limit = 720): T[][] {
   if (items.length > 5) {
     const bounded: T[][] = [];
-    items.forEach((first, i) => items.forEach((second, j) => {
-      if (i !== j) bounded.push([first, second, ...items.filter((_, k) => k !== i && k !== j)]);
-    }));
-    return bounded.slice(0, limit);
+    for (let i = 0; i < items.length; i++) {
+      for (let j = 0; j < items.length; j++) {
+        if (i === j) continue;
+        bounded.push([items[i]!, items[j]!, ...items.filter((_, k) => k !== i && k !== j)]);
+        if (bounded.length >= limit) return bounded;
+      }
+    }
+    return bounded;
   }
   const result: T[][] = [];
   const visit = (left: T[], built: T[]): void => {
@@ -64,7 +140,12 @@ function permutations<T>(items: T[], limit = 720): T[][] {
 }
 
 type Bin = { stock: BoardStock; pieces: Piece[] };
-type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number; bins: Bin[] };
+type Selection = { plans: BoardPlan[]; unplaced: Piece[]; cost: number; unknownFits: number; bins: Bin[] };
+
+function unknownFits(bins: Bin[]): number {
+  return bins.reduce((sum, bin) => sum + bin.pieces.filter(piece =>
+    piece.crossSection && (bin.stock.width === undefined || bin.stock.thickness === undefined)).length, 0);
+}
 
 function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Selection {
   const counts = new Map<string, number>();
@@ -79,17 +160,20 @@ function materialize(bins: Bin[], unplaced: Piece[], problem: BoardProblem): Sel
       offcuts: waste > 0 && waste >= (problem.minOffcut ?? 0) ? [waste] : [],
       cuts: pieces.map(part => ({ partId: part.id, length: part.length })) };
   });
-  return { bins, plans, unplaced, cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
+  return { bins, plans, unplaced, unknownFits: unknownFits(bins), cost: plans.reduce((sum, plan) => sum + plan.cost, 0) };
 }
 
-function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem): Selection {
+function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProblem, budget?: SplitBudget): Selection {
   let remaining = [...pieces];
   const result: Bin[] = [];
   for (const stock of order) {
     const unitPrice = priceOf(stock, problem);
     const purchaseAllowance = unitPrice === undefined ? 0 : (stock.quantityLimit ?? Number.MAX_SAFE_INTEGER);
     const available = (stock.ownedQuantity ?? 0) + purchaseAllowance;
-    const bins = pack(remaining, stock, problem.kerf, problem.trim).slice(0, available);
+    const packed = pack(remaining, stock, problem.kerf, problem.trim);
+    const bins = (budget && packed.length > available
+      ? rebalanceLastBin(packed, available, stock, problem.kerf, problem.trim, budget)
+      : packed).slice(0, available);
     result.push(...bins.map(bin => ({ stock, pieces: bin })));
     const picked = new Set(bins.flat());
     remaining = remaining.filter(piece => !picked.has(piece));
@@ -101,6 +185,7 @@ function planForOrder(pieces: Piece[], order: BoardStock[], problem: BoardProble
 function isBetter(a: Selection, b: Selection): boolean {
   if (a.unplaced.length !== b.unplaced.length) return a.unplaced.length < b.unplaced.length;
   if (a.cost !== b.cost) return a.cost < b.cost;
+  if (a.unknownFits !== b.unknownFits) return a.unknownFits < b.unknownFits;
   return a.plans.length < b.plans.length;
 }
 
@@ -109,7 +194,7 @@ function waste(selection: Selection): number {
 }
 
 function rank(a: Selection, b: Selection): number {
-  return a.unplaced.length - b.unplaced.length || a.cost - b.cost || waste(a) - waste(b) || a.plans.length - b.plans.length;
+  return a.unplaced.length - b.unplaced.length || a.cost - b.cost || a.unknownFits - b.unknownFits || waste(a) - waste(b) || a.plans.length - b.plans.length;
 }
 
 function canUse(stock: BoardStock, count: number, problem: BoardProblem): boolean {
@@ -130,7 +215,7 @@ function targetOptions(bins: Bin[], removed: number[], pieces: Piece[], stocks: 
     const packed = pack(pieces, stock, problem.kerf, problem.trim);
     if (packed.length !== 1 || packed[0].length !== pieces.length) return [];
     return [{ stock, pieces: packed[0], cost: marginal(stock, count, problem) }];
-  }).sort((a, b) => a.cost - b.cost || a.stock.length - b.stock.length || compareIds(a.stock.id, b.stock.id));
+  }).sort((a, b) => a.cost - b.cost || unknownFits([a]) - unknownFits([b]) || a.stock.length - b.stock.length || compareIds(a.stock.id, b.stock.id));
 }
 
 function downgrade(selection: Selection, stocks: BoardStock[], problem: BoardProblem): Selection {
@@ -142,7 +227,8 @@ function downgrade(selection: Selection, stocks: BoardStock[], problem: BoardPro
       const next = [...bins];
       next[i] = { stock: target.stock, pieces: target.pieces };
       const candidate = materialize(next, selection.unplaced, problem);
-      if (candidate.cost < current.cost || (candidate.cost === current.cost && waste(candidate) < waste(current))) {
+      if (candidate.cost < current.cost || (candidate.cost === current.cost && (candidate.unknownFits < current.unknownFits ||
+        (candidate.unknownFits === current.unknownFits && waste(candidate) < waste(current))))) {
         bins[i] = next[i]!;
       }
     }
@@ -173,13 +259,16 @@ function mergePairs(selection: Selection, stocks: BoardStock[], problem: BoardPr
   return materialize(bins, selection.unplaced, problem);
 }
 
-function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem, mode: 'legacy' | 'best'): Selection {
+function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardProblem, mode: 'legacy' | 'best', budget: SplitBudget): Selection {
   let legacy: Selection | undefined;
   const improved: Selection[] = [];
   for (const order of permutations(stocks)) {
-    const candidate = planForOrder(pieces, order, problem);
-    if (!legacy || isBetter(candidate, legacy)) legacy = candidate;
-    if (mode === 'best') improved.push(downgrade(candidate, stocks, problem));
+    const legacyCandidate = planForOrder(pieces, order, problem);
+    if (!legacy || isBetter(legacyCandidate, legacy)) legacy = legacyCandidate;
+    if (mode === 'best') {
+      const candidate = planForOrder(pieces, order, problem, budget);
+      improved.push(downgrade(candidate, stocks, problem));
+    }
   }
   if (mode === 'legacy') return legacy!;
   improved.sort(rank);
@@ -188,14 +277,15 @@ function selectStockMix(pieces: Piece[], stocks: BoardStock[], problem: BoardPro
   candidates.sort(rank);
   const best = candidates[0];
   return best.unplaced.length <= legacy!.unplaced.length && best.cost <= legacy!.cost &&
-    (best.unplaced.length < legacy!.unplaced.length || best.cost < legacy!.cost || waste(best) < waste(legacy!)) ? best : legacy!;
+    (best.unplaced.length !== legacy!.unplaced.length || best.cost !== legacy!.cost || best.unknownFits <= legacy!.unknownFits) &&
+    (best.unplaced.length < legacy!.unplaced.length || best.cost < legacy!.cost || best.unknownFits < legacy!.unknownFits || waste(best) < waste(legacy!)) ? best : legacy!;
 }
 
 function emptyResult(warnings: PlanWarning[], verification: BoardResult['verification']): BoardResult {
   return { plans: [], warnings, totalCost: 0, verification };
 }
 
-export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best'): BoardResult {
+export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best', budget = createSplitBudget()): BoardResult {
   const inputErrors = validateBoardProblem(problem);
   if (inputErrors.length) {
     return emptyResult(inputErrors.map(item => ({ code: 'invalid-input', message: item.message, ...(item.partId ? { partId: item.partId } : {}) })), { valid: false, errors: inputErrors });
@@ -227,7 +317,7 @@ export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best
       part.length + problem.trim <= stock.length && sectionFit(part, stock) !== 'undersize'));
     for (const part of oversized) warnings.push({ code: 'oversize', message: `${part.name ?? part.id} does not fit available stock length or cross-section`, partId: part.id });
     const oversizedIds = new Set(oversized.map(part => part.id));
-    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem, mode);
+    const selection = selectStockMix(pieces.filter(piece => !oversizedIds.has(piece.id)), stocks, problem, mode, budget);
     plans = selection.plans;
     if (selection.unplaced.length > 0) {
       if (stocks.some(stock => priceOf(stock, problem) === undefined && stock.quantityLimit !== 0 &&
@@ -253,7 +343,7 @@ export function optimizeBoardsMode(problem: BoardProblem, mode: 'legacy' | 'best
   return { plans, warnings, totalCost: plans.reduce((sum, plan) => sum + plan.cost, 0), verification };
 }
 
-/** Packs board parts using deterministic first-fit decreasing and stock-mix search. It tries cheaper single-bin downgrades and compatible pair merges, then ranks by placed pieces, cost, waste, and plan count. An improved result replaces legacy only when it places at least as many pieces, costs no more, and improves placed count, cost, or waste; otherwise the exact legacy result is kept. Every result includes independent verification, which fails when any requested piece is missing. */
+/** Packs board parts using deterministic first-fit decreasing and stock-mix search. It tries cheaper single-bin downgrades and compatible pair merges, then ranks by placed pieces, cost, unknown cross-section fits, waste, and plan count. An improved result replaces legacy only when it places at least as many pieces, costs no more, and improves placed count, cost, unknown fits, or waste without increasing unknown fits when placed count and cost tie; otherwise the exact legacy result is kept. Every result includes independent verification, which fails when any requested piece is missing. */
 export function optimizeBoards(problem: BoardProblem): BoardResult {
   return optimizeBoardsMode(problem, 'best');
 }

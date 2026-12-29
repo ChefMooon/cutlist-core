@@ -284,7 +284,7 @@
       },
       {
         "code": "invalid-plan",
-        "message": "Part quantity mismatch: oversize",
+        "message": "Part quantity mismatch: Oversize Panel",
         "partId": "oversize"
       }
     ],
@@ -293,7 +293,7 @@
       "errors": [
         {
           "code": "part-quantity-mismatch",
-          "message": "Part quantity mismatch: oversize",
+          "message": "Part quantity mismatch: Oversize Panel",
           "partId": "oversize"
         }
       ],

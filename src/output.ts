@@ -140,5 +140,83 @@ export function formatResultJson(
   options?: JsonFormatOptions,
 ): string {
   const indent = options?.indent ?? 2;
-  return indent === 0 ? JSON.stringify(result) : JSON.stringify(result, null, indent);
+  try {
+    const native = indent === 0 ? JSON.stringify(result) : JSON.stringify(result, null, indent);
+    return native as string;
+  } catch (error) {
+    if (error instanceof RangeError && error.message.includes('call stack')) {
+      return iterativeStringify(result, indent);
+    }
+    throw error;
+  }
+}
+
+export function iterativeStringify(root: unknown, space: number): string {
+  const gap = Number.isNaN(space) ? '' : ' '.repeat(Math.max(0, Math.min(10, Math.trunc(space))));
+  const output: string[] = [];
+  const ancestors = new Set<object>();
+  const emitted = new Map<object, number>();
+  type Task =
+    | { kind: 'value'; value: unknown; key: string; depth: number; inArray: boolean; transformed: boolean }
+    | { kind: 'property'; holder: object; key: string; depth: number; inArray: boolean }
+    | { kind: 'end'; value: object; depth: number; array: boolean }
+    | { kind: 'raw'; text: string };
+  const tasks: Task[] = [{ kind: 'value', value: root, key: '', depth: 0, inArray: false, transformed: false }];
+  while (tasks.length) {
+    const task = tasks.pop()!;
+    if (task.kind === 'raw') { output.push(task.text); continue; }
+    if (task.kind === 'end') {
+      if (emitted.get(task.value)! > 0 && gap) output.push(`\n${gap.repeat(task.depth)}`);
+      output.push(task.array ? ']' : '}');
+      emitted.delete(task.value);
+      ancestors.delete(task.value);
+      continue;
+    }
+    let value: any;
+    let key: string;
+    let depth: number;
+    let inArray: boolean;
+    let transformed: boolean;
+    if (task.kind === 'property') {
+      key = task.key;
+      depth = task.depth;
+      inArray = task.inArray;
+      value = (task.holder as any)[key];
+      transformed = false;
+    } else {
+      ({ value, key, depth, inArray, transformed } = task);
+    }
+    if (!transformed && value !== null && (typeof value === 'object' || typeof value === 'function')) {
+      const toJSON = value.toJSON;
+      if (typeof toJSON === 'function') value = toJSON.call(value, key);
+    }
+    if (task.kind === 'property') {
+      if (!inArray && (value === undefined || typeof value === 'function' || typeof value === 'symbol')) continue;
+      const index = emitted.get(task.holder)!;
+      output.push(`${index ? ',' : ''}${gap ? `\n${gap.repeat(depth)}` : ''}`);
+      emitted.set(task.holder, index + 1);
+      if (!inArray) output.push(`${JSON.stringify(key)}:${gap ? ' ' : ''}`);
+      tasks.push({ kind: 'value', value, key, depth, inArray, transformed: true });
+      continue;
+    }
+    if (value === null || typeof value !== 'object') {
+      const encoded = JSON.stringify(value);
+      output.push(encoded === undefined ? (inArray ? 'null' : '') : encoded);
+      continue;
+    }
+    if (ancestors.has(value)) throw new TypeError('Converting circular structure to JSON');
+    if (value instanceof Number || value instanceof String || value instanceof Boolean || Object.prototype.toString.call(value) === '[object BigInt]') {
+      const encoded = JSON.stringify(value);
+      output.push(encoded === undefined ? (inArray ? 'null' : '') : encoded);
+      continue;
+    }
+    const isArray = Array.isArray(value);
+    const keys = isArray ? Array.from({ length: value.length }, (_, i) => String(i)) : Object.keys(value);
+    ancestors.add(value);
+    emitted.set(value, 0);
+    output.push(isArray ? '[' : '{');
+    tasks.push({ kind: 'end', value, depth, array: isArray });
+    for (let i = keys.length - 1; i >= 0; i--) tasks.push({ kind: 'property', holder: value, key: keys[i]!, depth: depth + 1, inArray: isArray });
+  }
+  return output.join('');
 }

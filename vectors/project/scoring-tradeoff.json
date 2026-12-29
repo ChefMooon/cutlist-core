@@ -1,0 +1,112 @@
+{
+  "description": "The project comparator keeps the lower-waste legacy plan: three short boards cost 12 with waste 2, while the standalone best plan costs 11 with waste 3; see vectors/board/scoring-tradeoff.json for the standalone outcome.",
+  "input": {
+    "materials": [
+      {
+        "id": "m",
+        "kind": "board",
+        "problem": {
+          "parts": [
+            {
+              "id": "a",
+              "length": 6,
+              "quantity": 1
+            },
+            {
+              "id": "b",
+              "length": 5,
+              "quantity": 2
+            }
+          ],
+          "stock": [
+            {
+              "id": "short",
+              "length": 6,
+              "price": 4
+            },
+            {
+              "id": "long",
+              "length": 13,
+              "price": 7
+            }
+          ],
+          "kerf": 0,
+          "trim": 0
+        }
+      }
+    ]
+  },
+  "expected": {
+    "materials": [
+      {
+        "id": "m",
+        "kind": "board",
+        "result": {
+          "plans": [
+            {
+              "stockId": "short",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 4,
+              "usedLength": 6,
+              "wasteLength": 0,
+              "offcuts": [],
+              "cuts": [
+                {
+                  "partId": "a",
+                  "length": 6
+                }
+              ]
+            },
+            {
+              "stockId": "short",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 4,
+              "usedLength": 5,
+              "wasteLength": 1,
+              "offcuts": [
+                1
+              ],
+              "cuts": [
+                {
+                  "partId": "b",
+                  "length": 5
+                }
+              ]
+            },
+            {
+              "stockId": "short",
+              "stockCount": 1,
+              "ownedUsed": 0,
+              "cost": 4,
+              "usedLength": 5,
+              "wasteLength": 1,
+              "offcuts": [
+                1
+              ],
+              "cuts": [
+                {
+                  "partId": "b",
+                  "length": 5
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "totalCost": 12,
+          "verification": {
+            "valid": true,
+            "errors": []
+          }
+        }
+      }
+    ],
+    "totalCost": 12,
+    "warnings": [],
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}

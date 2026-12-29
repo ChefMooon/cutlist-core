@@ -1,4 +1,5 @@
 import { optimizeBoardsMode } from './board.js';
+import { safeSum } from './exact.js';
 import { optimizeSheetsMode } from './sheet.js';
 import type { ProjectMaterialResult, ProjectPoolResult, ProjectProblem, ProjectResult } from './types.js';
 import { validateProjectProblem } from './validate.js';
@@ -102,12 +103,19 @@ function runProject(problem: ProjectProblem, mode: 'legacy' | 'best'): ProjectRe
   const verificationErrors = materials.flatMap(material => material.result.verification.errors);
   const poolVerification = verifyProjectPools(problem, projectResult);
   const poolErrors = poolVerification.errors;
+  const totalCostSafe = safeSum(materials.map(material => material.result.totalCost)) !== undefined;
+  const totalCostErrors = totalCostSafe
+    ? []
+    : [{ code: 'cost-mismatch' as const, message: 'Project total cost is not a safe integer' }];
   projectResult.verification = {
-    valid: materials.every(material => material.result.verification.valid) && poolVerification.valid,
-    errors: [...verificationErrors, ...poolErrors],
+    valid: materials.every(material => material.result.verification.valid) && poolVerification.valid && totalCostSafe,
+    errors: [...verificationErrors, ...poolErrors, ...totalCostErrors],
   };
   if (poolErrors.length > 0) {
     projectResult.warnings.push(...poolErrors.map(error => ({ code: 'invalid-plan' as const, message: error.message, ...(error.partId ? { partId: error.partId } : {}) })));
+  }
+  if (!totalCostSafe) {
+    projectResult.warnings.push({ code: 'invalid-plan', message: 'Project total cost is not a safe integer' });
   }
   return projectResult;
 }
@@ -126,14 +134,20 @@ function projectUnplaced(problem: ProjectProblem, result: ProjectResult): number
   }, 0);
 }
 
-function boardWaste(result: ProjectResult): number {
+function boardWaste(result: ProjectResult): bigint {
   return result.materials.reduce((sum, material) => sum + (material.kind === 'board'
-    ? material.result.plans.reduce((waste, plan) => waste + plan.wasteLength, 0) : 0), 0);
+    ? material.result.plans.reduce((waste, plan) => waste + BigInt(plan.wasteLength), 0n) : 0n), 0n);
 }
 
-function sheetWaste(result: ProjectResult): number {
+function sheetWaste(result: ProjectResult): bigint {
   return result.materials.reduce((sum, material) => sum + (material.kind === 'sheet'
-    ? material.result.plans.reduce((waste, plan) => waste + plan.wasteArea, 0) : 0), 0);
+    ? material.result.plans.reduce((waste, plan) => waste + BigInt(plan.wasteArea), 0n) : 0n), 0n);
+}
+
+// The board verifier reports one error per cut placed on stock with an unknown cross-section.
+function projectUnknownFits(result: ProjectResult): number {
+  return result.materials.reduce((sum, material) =>
+    sum + material.result.verification.errors.filter(error => error.code === 'cross-section-unverified').length, 0);
 }
 
 export function optimizeProject(problem: ProjectProblem): ProjectResult {
@@ -148,6 +162,11 @@ export function optimizeProject(problem: ProjectProblem): ProjectResult {
   const newBoardWaste = boardWaste(best);
   const oldSheetWaste = sheetWaste(legacy);
   const newSheetWaste = sheetWaste(best);
+  // Unknown cross-section fits rank after unplaced parts and cost, ahead of waste.
+  if (newUnplaced === oldUnplaced && best.totalCost === legacy.totalCost) {
+    const unknownChange = projectUnknownFits(best) - projectUnknownFits(legacy);
+    if (unknownChange !== 0) return unknownChange < 0 ? best : legacy;
+  }
   const noWorse = newUnplaced <= oldUnplaced
     && best.totalCost <= legacy.totalCost
     && newBoardWaste <= oldBoardWaste

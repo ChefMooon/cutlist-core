@@ -59,3 +59,20 @@ describe('project no-worse selection', () => {
     }
   });
 });
+
+describe('project unknown cross-section ranking', () => {
+  const problem: ProjectProblem = { materials: [{ id: 'boards', kind: 'board', problem: {
+    parts: [{ id: 'p0', length: 18, quantity: 2 }, { id: 'p1', length: 3, quantity: 1, crossSection: { width: 3, thickness: 1 } }],
+    stock: [
+      { id: 's0', length: 26, price: 12, ownedQuantity: 2 },
+      { id: 's1', length: 19, price: 16, ownedQuantity: 2, width: 2, thickness: 3 },
+    ],
+    kerf: 0, trim: 0,
+  } }] };
+
+  it('prefers a verifiable fit over lower waste at equal placement and cost', () => {
+    const result = optimizeProject(problem);
+    expect(result.totalCost).toBe(0);
+    expect(result.verification).toEqual({ valid: true, errors: [] });
+  });
+});

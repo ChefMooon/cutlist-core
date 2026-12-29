@@ -1,0 +1,57 @@
+{
+  "description": "Rounds 7965/144 below the half tie to 55.",
+  "input": {
+    "parts": [
+      {
+        "id": "a",
+        "name": "a",
+        "length": 295,
+        "quantity": 1,
+        "crossSection": {
+          "width": 1,
+          "thickness": 1
+        }
+      }
+    ],
+    "stock": [
+      {
+        "id": "s",
+        "name": "s",
+        "length": 295,
+        "width": 1,
+        "thickness": 1,
+        "price": 27,
+        "priceBasis": "board-foot"
+      }
+    ],
+    "kerf": 0,
+    "trim": 0,
+    "unitsPerInch": 1
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "s",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 55,
+        "usedLength": 295,
+        "wasteLength": 0,
+        "offcuts": [],
+        "cuts": [
+          {
+            "partId": "a",
+            "length": 295
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 55,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}
+

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cutlistCore from '../src/index.js';
-import { optimizeProject, umFromInches } from '../src/index.js';
-import type { ProjectProblem } from '../src/index.js';
+import { optimizeProject, umFromInches, verifyProjectPools } from '../src/index.js';
+import type { ProjectProblem, ProjectResult } from '../src/index.js';
 
 describe('optimizeProject', () => {
   it('combines independent board and sheet material plans and totals', () => {
@@ -199,5 +199,97 @@ describe('optimizeProject', () => {
       'verifyProjectPools',
       'verifySheetPlan',
     ]);
+  });
+
+  it('fails project verification when combined material costs exceed safe integer range', () => {
+    const materialCost = 6_004_799_503_160_662;
+    const problem: ProjectProblem = {
+      materials: [
+        {
+          id: 'b',
+          kind: 'board',
+          problem: {
+            parts: [{ id: 'bp', length: 100, quantity: 1 }],
+            stock: [{ id: 'bs', length: 100, price: materialCost }],
+            kerf: 0,
+            trim: 0,
+          },
+        },
+        {
+          id: 's',
+          kind: 'sheet',
+          problem: {
+            parts: [{ id: 'sp', length: 100, width: 100, quantity: 1 }],
+            stock: [{ id: 'ss', length: 100, width: 100, price: materialCost }],
+            kerf: 0,
+            trim: 0,
+          },
+        },
+      ],
+    };
+
+    const result = optimizeProject(problem);
+    expect(result.materials[0]!.result.verification.valid).toBe(true);
+    expect(result.materials[1]!.result.verification.valid).toBe(true);
+    expect(result.totalCost).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+    expect(result.verification.valid).toBe(false);
+    expect(result.verification.errors).toEqual([
+      { code: 'cost-mismatch', message: 'Project total cost is not a safe integer' },
+    ]);
+    expect(result.warnings).toEqual([
+      { code: 'invalid-plan', message: 'Project total cost is not a safe integer' },
+    ]);
+  });
+
+  it('rejects pool count accumulation that exceeds safe integer range', () => {
+    const count = 5_000_000_000_000_000;
+    const problem: ProjectProblem = {
+      stockPools: [{ id: 'pool', kind: 'board', ownedQuantity: 9_007_199_254_740_991, quantityLimit: 10 }],
+      materials: [
+        {
+          id: 'm1',
+          kind: 'board',
+          problem: {
+            parts: [{ id: 'p1', length: 10, quantity: 1 }],
+            stock: [{ id: 's1', length: 20, price: 5, poolId: 'pool' }],
+            kerf: 0,
+            trim: 0,
+          },
+        },
+      ],
+    };
+    const tamperedResult = {
+      materials: [
+        {
+          id: 'm1',
+          kind: 'board',
+          result: {
+            plans: [
+              { stockId: 's1', stockCount: count, ownedUsed: count, cost: 0, usedLength: 10, wasteLength: 10, offcuts: [], cuts: [{ partId: 'p1', length: 10 }] },
+              { stockId: 's1', stockCount: count, ownedUsed: count, cost: 0, usedLength: 10, wasteLength: 10, offcuts: [], cuts: [{ partId: 'p1', length: 10 }] },
+            ],
+            warnings: [],
+            totalCost: 0,
+            verification: { valid: true, errors: [] },
+          },
+        },
+      ],
+      pools: [
+        {
+          id: 'pool',
+          kind: 'board',
+          ownedUsed: count + count,
+          purchased: 0,
+          materials: [{ materialId: 'm1', ownedUsed: count + count, purchased: 0 }],
+        },
+      ],
+      totalCost: 0,
+      warnings: [],
+      verification: { valid: true, errors: [] },
+    } as ProjectResult;
+
+    const verified = verifyProjectPools(problem, tamperedResult);
+    expect(verified.valid).toBe(false);
+    expect(verified.errors.map(e => e.code)).toContain('pool-total-mismatch');
   });
 });

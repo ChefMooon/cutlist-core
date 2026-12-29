@@ -1,0 +1,57 @@
+{
+  "description": "Rounds the exact 55.5 board-foot price half tie up to 56.",
+  "input": {
+    "parts": [
+      {
+        "id": "a",
+        "name": "a",
+        "length": 295,
+        "quantity": 1,
+        "crossSection": {
+          "width": 1,
+          "thickness": 1
+        }
+      }
+    ],
+    "stock": [
+      {
+        "id": "s",
+        "name": "s",
+        "length": 296,
+        "width": 1,
+        "thickness": 1,
+        "price": 27,
+        "priceBasis": "board-foot"
+      }
+    ],
+    "kerf": 0,
+    "trim": 0,
+    "unitsPerInch": 1
+  },
+  "expected": {
+    "plans": [
+      {
+        "stockId": "s",
+        "stockCount": 1,
+        "ownedUsed": 0,
+        "cost": 56,
+        "usedLength": 295,
+        "wasteLength": 1,
+        "offcuts": [1],
+        "cuts": [
+          {
+            "partId": "a",
+            "length": 295
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "totalCost": 56,
+    "verification": {
+      "valid": true,
+      "errors": []
+    }
+  }
+}
+
