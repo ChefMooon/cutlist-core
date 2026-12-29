@@ -30,7 +30,9 @@ describe('unit helpers', () => {
   it('accepts fractional unitsPerInch exactly', () => {
     expect(boardFootPrice({ length: 37, width: 1, thickness: 1, price: 27 }, 0.5)).toBe(56);
     expect(boardFootPrice({ length: 25.4, width: 25.4, thickness: 25.4, price: 72 }, 25.4)).toBe(1);
-    expect(boardFootPrice({ length: 25.4, width: 25.4, thickness: 25.4, price: 71 }, 25.4)).toBe(0);
+    expect(boardFootPrice({ length: 25.4, width: 25.4, thickness: 25.4, price: 71 }, 25.4)).toBe(1);
+    expect(boardFootPrice({ length: 25.4, width: 25.4, thickness: 25.4, price: 0 }, 25.4)).toBe(0);
+    expect(boardFootPrice({ length: 25_400, width: 25_400, thickness: 25_400, price: 50 }, 25_400)).toBe(1);
   });
 
   it('throws RangeError when the exact price exceeds the safe integer range', () => {

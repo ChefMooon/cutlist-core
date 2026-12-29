@@ -78,8 +78,9 @@ counting, and result serialization. Compact serialization handles the
 maximum string length in both this serializer and native `JSON.stringify`, so
 the deep-chain regression uses `indent: 0`. Native formatting is retained at
 every supported indent for results whose JSON string fits. The `cheapest`
-guillotine probe remains an unfixed finding: its recursive `pack`/`replaceTree`
-path overflows and is out of scope for P2.
+guillotine path now links open offcuts to their parent cut node instead of
+recursing in `replaceTree`, so the 10,000-piece probe completes without
+overflowing the stack.
 
 ## Still to try
 

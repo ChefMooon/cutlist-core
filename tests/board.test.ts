@@ -414,3 +414,38 @@ it('rejects a cut for a zero-quantity part', () => {
   const plans = optimizeBoards(input).plans;
   expect(verifyBoardPlan({ ...input, parts: [{ ...input.parts[0]!, quantity: 0 }] }, plans).errors.map(e => e.code)).toContain('part-quantity-mismatch');
 });
+
+it('charges at least 1 per board for a tiny positive board-foot price and agrees across optimizer and verifier', () => {
+  const tinyPrice: BoardProblem = {
+    parts: [{ id: 'p', length: 10_000, quantity: 3 }],
+    stock: [{ id: 's', length: inch, width: inch, thickness: inch, price: 50, priceBasis: 'board-foot' }],
+    kerf: 0,
+    trim: 0,
+    unitsPerInch: inch,
+  };
+  const result = optimizeBoards(tinyPrice);
+  expect(result.verification.valid).toBe(true);
+  expect(result.warnings).toEqual([]);
+  expect(result.plans).toHaveLength(2);
+  expect(result.plans.map(plan => plan.cost)).toEqual([1, 1]);
+  expect(result.totalCost).toBe(2);
+
+  const zeroCostPlans = result.plans.map(plan => ({ ...plan, cost: 0 }));
+  const checked = verifyBoardPlan(tinyPrice, zeroCostPlans);
+  expect(checked.valid).toBe(false);
+  expect(checked.errors.map(error => error.code)).toContain('cost-mismatch');
+});
+
+it('keeps price 0 or missing unpurchasable for board-foot stock', () => {
+  const unpriced: BoardProblem = {
+    parts: [{ id: 'p', length: 10_000, quantity: 1 }],
+    stock: [{ id: 's', length: inch, width: inch, thickness: inch, price: 0, priceBasis: 'board-foot' }],
+    kerf: 0,
+    trim: 0,
+    unitsPerInch: inch,
+  };
+  const result = optimizeBoards(unpriced);
+  expect(result.plans).toEqual([]);
+  expect(result.verification.valid).toBe(false);
+  expect(result.warnings.map(warning => warning.code)).toContain('missing-price');
+});

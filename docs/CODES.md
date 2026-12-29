@@ -73,12 +73,12 @@ Missing or zero part dimensions produce `missing-length` or `missing-width` for 
 | `pool-stock-conflict` | Project input validation and project pool verifier | No | A pooled stock also declares local counts or repeats a pool within one material | Put inventory and limits on the pool and reference it at most once per material. |
 | `pool-owned-exceeded` | Project pool verifier | No | Combined plans use more owned stock than the pool provides | Reduce combined owned usage or correct the pool's inventory. |
 | `pool-limit-exceeded` | Project pool verifier | No | Combined plans purchase more stock than the pool limit | Reduce combined purchases or correct the pool's limit. |
-| `pool-total-mismatch` | Project pool verifier | No | Reported pool totals, breakdown, or ordering differ from the plans, or a material result appears more than once | Regenerate the pool report from the material plans in input pool and material order. |
+| `pool-total-mismatch` | Project pool verifier | No | Reported pool totals, breakdown, or ordering differ from the plans, or a material result is missing, unexpected, or duplicated | Regenerate the pool report from the material plans in input pool and material order. |
 
 `partId` is marked “Maybe” where its presence depends on the underlying verification error; otherwise “Yes” and “No” describe whether the code is associated with a part by design.
 
 ## Other public helpers
 
-`boardFootPrice` throws a `RangeError` for nonpositive or nonfinite dimensions or `unitsPerInch`, a price outside the nonnegative safe integer range, or when the exact rounded price exceeds the safe integer range. Validate those arguments before calling it. The exception carries no cutlist code.
+`boardFootPrice` throws a `RangeError` for nonpositive or nonfinite dimensions or `unitsPerInch`, a price outside the nonnegative safe integer range, or when the exact rounded price exceeds the safe integer range. Positive prices return at least 1 per board. Validate those arguments before calling it. The exception carries no cutlist code.
 
 Unit conversions and output helpers return their values directly. `cutRows` and `formatCutCsv` do not verify the supplied plans. `formatResultJson` serializes the diagnostics already present in the result.

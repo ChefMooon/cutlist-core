@@ -73,14 +73,21 @@ describe('F9 sheet cut-tree depth', () => {
     expect(depth).toBe(9999);
   });
 
-  it('records the cheapest guillotine probe outcome', { timeout: 60_000 }, () => {
-    const started = performance.now();
-    try {
-      const result = optimizeSheets({ ...problem, layout: 'cheapest' });
-      console.info(`[F9] optimizeSheets cheapest probe: PASS (${(performance.now() - started).toFixed(1)} ms), ${result.plans.length} plan(s), verification.valid=${result.verification.valid}`);
-    } catch (error) {
-      console.info(`[F9] optimizeSheets cheapest probe: ERROR after ${(performance.now() - started).toFixed(1)} ms: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
-    }
+  it('constructs and verifies a 20000-piece cheapest plan', { timeout: 60_000 }, () => {
+    const deepProblem: SheetProblem = {
+      stock: [{ id: 's', width: 1, length: 20000, price: 1 }],
+      parts: [
+        { id: 'p1', width: 1, length: 1, quantity: 10000, grainLocked: true },
+        { id: 'p2', width: 1, length: 1, quantity: 10000, grainLocked: true },
+      ],
+      kerf: 0,
+      trim: 0,
+      layout: 'cheapest',
+    };
+    const result = measured('optimizeSheets cheapest', () => optimizeSheets(deepProblem));
+    expect(result.plans).toHaveLength(1);
+    expect(result.plans[0]!.placements).toHaveLength(20000);
+    expect(result.verification.valid).toBe(true);
   });
 
   it('serializes like native JSON.stringify for undefined and toJSON values', () => {

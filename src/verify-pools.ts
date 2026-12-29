@@ -23,20 +23,42 @@ export function verifyProjectPools(problem: ProjectProblem, result: ProjectResul
     if (inputErrors.length > 0) return { valid: false, errors: inputErrors };
 
     const errors: VerificationError[] = [];
+    const problemMaterialKeys = new Set<string>();
+    for (const material of problem.materials) {
+      problemMaterialKeys.add(`${material.kind}:${material.id}`);
+    }
     const materialResults = isRecord(result) && Array.isArray(result.materials) ? result.materials : [];
     const materialResultCounts = new Map<string, number>();
-    for (const materialResult of materialResults) {
-      if (!isRecord(materialResult) || typeof materialResult.kind !== 'string' || typeof materialResult.id !== 'string') continue;
+    for (let i = 0; i < materialResults.length; i++) {
+      const materialResult = materialResults[i];
+      if (!isRecord(materialResult) || typeof materialResult.kind !== 'string' || typeof materialResult.id !== 'string') {
+        errors.push({ code: 'pool-total-mismatch', message: `Invalid material result at index ${i}` });
+        continue;
+      }
       const key = `${materialResult.kind}:${materialResult.id}`;
       materialResultCounts.set(key, (materialResultCounts.get(key) ?? 0) + 1);
     }
-    const duplicateMaterialKeys = new Set<string>();
-    for (const materialResult of materialResults) {
+    const reportedMaterialKeys = new Set<string>();
+    for (let i = 0; i < materialResults.length; i++) {
+      const materialResult = materialResults[i];
       if (!isRecord(materialResult) || typeof materialResult.kind !== 'string' || typeof materialResult.id !== 'string') continue;
       const key = `${materialResult.kind}:${materialResult.id}`;
-      if ((materialResultCounts.get(key) ?? 0) > 1 && !duplicateMaterialKeys.has(key)) {
-        duplicateMaterialKeys.add(key);
+      if (reportedMaterialKeys.has(key)) continue;
+      reportedMaterialKeys.add(key);
+      if ((materialResultCounts.get(key) ?? 0) > 1) {
         errors.push({ code: 'pool-total-mismatch', message: `Duplicate material result: ${materialResult.id}` });
+      }
+      if (!problemMaterialKeys.has(key)) {
+        errors.push({ code: 'pool-total-mismatch', message: `Unexpected material result: ${materialResult.id}` });
+      }
+      if (!isRecord(materialResult.result) || !Array.isArray(materialResult.result.plans)) {
+        errors.push({ code: 'pool-total-mismatch', message: `Invalid material result payload: ${materialResult.id}` });
+      }
+    }
+    for (const material of problem.materials) {
+      const key = `${material.kind}:${material.id}`;
+      if (!reportedMaterialKeys.has(key)) {
+        errors.push({ code: 'pool-total-mismatch', message: `Missing material result: ${material.id}` });
       }
     }
     if (errors.length > 0) return { valid: false, errors };

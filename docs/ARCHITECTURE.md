@@ -44,5 +44,5 @@ See the [diagrams](diagrams/README.md) for data shapes, call flow and optimizer 
 ## 5. Known gaps
 
 - Version 0.1.0 was published manually without provenance; the tag-triggered workflow published 0.1.1 with provenance.
-- Adoption by PlankPlan Studio (replacing its embedded cutlist logic with `@chefmooon/cutlist-core`) is under way and not yet complete. Version 0.2.0 waits until PlankPlan Studio runs on the library.
-- Board pair merging is bounded to the eight top downgraded orders and runs only when a result has at most 64 boards. Goal options are planned for 0.2.0.
+- Adoption by PlankPlan Studio (replacing its embedded cutlist logic with `@chefmooon/cutlist-core`) is under way and not yet complete. Version 0.3.0 waits until PlankPlan Studio runs on the library.
+- Board pair merging is bounded to the eight top downgraded orders and runs only when a result has at most 64 boards. Goal options are planned for 0.3.0.

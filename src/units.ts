@@ -56,6 +56,9 @@ export function boardFootPriceExact(
   if (2n * r >= den) {
     q += 1n;
   }
+  if (stock.price > 0 && q === 0n) {
+    q = 1n;
+  }
   if (q > MAX_SAFE_INTEGER_BIGINT) {
     return undefined;
   }

@@ -3,7 +3,8 @@ import { compareIds, validateSheetProblem } from './validate.js';
 import { verifySheetPlan } from './verify-sheet.js';
 
 type Item = { part: SheetPart; index: number };
-type Open = { rect: Rect; tree: SheetCutTree };
+type CutNode = Extract<SheetCutTree, { type: 'cut' }>;
+type Open = { rect: Rect; parent?: CutNode };
 type Packed = { tree: SheetCutTree; placements: SheetPlan['placements']; offcuts: Rect[] };
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const priceOf = (stock: SheetStock): number | undefined => stock.price !== undefined && stock.price > 0 ? stock.price : undefined;
@@ -23,11 +24,6 @@ function computeSheetAreas(placements: SheetPlan['placements'], stock: SheetStoc
   }
   return { usedArea: Number(usedAreaBig), wasteArea: Number(wasteAreaBig) };
 }
-function replaceTree(root: SheetCutTree, target: SheetCutTree, replacement: SheetCutTree): SheetCutTree {
-  if (root === target) return replacement;
-  if (root.type !== 'cut') return root;
-  return { ...root, before: replaceTree(root.before, target, replacement), after: replaceTree(root.after, target, replacement) };
-}
 function tryPlacement(open: Open, item: Item, kerf: number, rotationAllowed: boolean, horizontalFirst = false) {
   const p = item.part;
   const options = [{ width: p.width, height: p.length, rotated: false }, ...(p.grainLocked || !rotationAllowed ? [] : [{ width: p.length, height: p.width, rotated: true }])];
@@ -40,9 +36,9 @@ function tryPlacement(open: Open, item: Item, kerf: number, rotationAllowed: boo
     const rightWidth = width - o.width;
     const lowerHeight = height - o.height;
     let tree: SheetCutTree = part;
-    if (horizontalFirst && rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: Math.max(0, rightWidth - kerf), height: o.height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; if (r.width > 0) opens.push({ rect: r, tree: leaf }); }
-    if (lowerHeight > 0) { const r = { x, y: y + o.height + kerf, width: horizontalFirst ? width : o.width, height: Math.max(0, lowerHeight - kerf) }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'y', at: o.height, kerf, before: tree, after: leaf }; if (r.height > 0) opens.push({ rect: r, tree: leaf }); }
-    if (!horizontalFirst && rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: Math.max(0, rightWidth - kerf), height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; tree = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; if (r.width > 0) opens.push({ rect: r, tree: leaf }); }
+    if (horizontalFirst && rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: Math.max(0, rightWidth - kerf), height: o.height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; const cut: CutNode = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; tree = cut; if (r.width > 0) opens.push({ rect: r, parent: cut }); }
+    if (lowerHeight > 0) { const r = { x, y: y + o.height + kerf, width: horizontalFirst ? width : o.width, height: Math.max(0, lowerHeight - kerf) }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; const cut: CutNode = { type: 'cut', axis: 'y', at: o.height, kerf, before: tree, after: leaf }; tree = cut; if (r.height > 0) opens.push({ rect: r, parent: cut }); }
+    if (!horizontalFirst && rightWidth > 0) { const r = { x: x + o.width + kerf, y, width: Math.max(0, rightWidth - kerf), height }; const leaf: SheetCutTree = { type: 'offcut', rect: r }; const cut: CutNode = { type: 'cut', axis: 'x', at: o.width, kerf, before: tree, after: leaf }; tree = cut; if (r.width > 0) opens.push({ rect: r, parent: cut }); }
     return { tree, opens, rect, rotated: o.rotated };
   }
 }
@@ -50,12 +46,12 @@ function pack(items: Item[], stock: SheetStock, kerf: number, trim: number, minS
   const width = stock.width - 2 * trim, height = stock.length - 2 * trim;
   if (width <= 0 || height <= 0) return;
   let tree: SheetCutTree = { type: 'offcut', rect: { x: trim, y: trim, width, height } };
-  const opens: Open[] = [{ rect: tree.rect, tree }]; const placements: SheetPlan['placements'] = [];
+  const opens: Open[] = [{ rect: tree.rect }]; const placements: SheetPlan['placements'] = [];
   for (const item of items) {
     let choice: { index: number; result: NonNullable<ReturnType<typeof tryPlacement>> } | undefined;
     for (let i = 0; i < opens.length; i++) { const result = tryPlacement(opens[i]!, item, kerf, true, horizontalFirst); if (result) { choice = { index: i, result }; break; } }
     if (!choice) continue;
-    const [open] = opens.splice(choice.index, 1); if (open!.tree === tree) tree = choice.result.tree; else tree = replaceTree(tree, open!.tree, choice.result.tree);
+    const [open] = opens.splice(choice.index, 1); if (!open!.parent) tree = choice.result.tree; else open!.parent.after = choice.result.tree;
     opens.push(...choice.result.opens); placements.push({ partId: item.part.id, rect: choice.result.rect, rotated: choice.result.rotated });
   }
   if (!placements.length) return;

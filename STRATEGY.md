@@ -6,7 +6,7 @@ Serves `VISION.md`. The vision decides what is allowed; this file decides what i
 Version order is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Current focus
-Version 0.2.0: prepare the library for wrappers with packaged schemas and vectors, and address reproduced Studio qualification blockers.
+Version 0.3.0: prepare the library for wrappers with packaged schemas and vectors, and address reproduced Studio qualification blockers.
 
 ## Bets
 ### Ship schemas and vectors
@@ -18,7 +18,7 @@ Serves: "The library depends on nothing from its users".
 Done when: the candidate package passes the representative Studio scenarios in the roadmap, with reproduced library blockers fixed and covered by regression tests.
 
 ## Not now
-- SVG renderer: assess feasibility for 0.3.0 or 0.4.0.
+- SVG renderer: assess feasibility for 0.4.0 or later.
 - MCP server and CLI: separate projects that use the library.
 - Ports to other languages and a hosted endpoint: no plans.
 

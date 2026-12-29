@@ -18,7 +18,7 @@
   - Board redistribution of leftover pieces has a fixed limit on split attempts per optimizer call, so results stay deterministic and do not depend on machine speed.
   - For each material, an improved result is kept when it places at least as many parts and costs no more, with either placed count or cost strictly better; when both tie, board plans must not increase unknown fits and must reduce unknown fits or waste, while sheet plans must reduce waste. Cheaper or higher-placement results may have more waste.
   - Projects use a separate rule: aggregate unplaced count, cost, board waste, and sheet waste must all be no worse, with at least one strictly better. Unknown cross-section fits rank after unplaced count and cost and ahead of waste: when unplaced count and cost tie, the plan with fewer unknown fits is kept, whatever its waste. This remains a heuristic, not a guaranteed optimum.
-- **Price:** missing or 0 means the stock cannot be bought; only owned quantity is used.
+- **Price:** missing or 0 means the stock cannot be bought; only owned quantity is used. A positive board-foot price rounds half-up to an integer per board and is at least 1.
 - **Trim:** board `trim` is reserved once per board; sheet `trim` is taken from each of the four edges.
 - Sheet `thickness` is informational and not used for fitting.
 - `stockCount` is always 1 in 0.x; verifiers reject other values.

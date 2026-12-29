@@ -104,18 +104,109 @@ describe('verifyProjectPools', () => {
     });
   });
 
-  it('skips malformed non-record and unindexable material results', () => {
+  it('rejects malformed non-record, unindexable, and sparse material result entries', () => {
     const problem: ProjectProblem = { materials: [] };
-    const result = {
-      materials: [null, null, 'bad', {}, {}, { id: 1, kind: 'board' }],
-    } as unknown as ProjectResult;
+    // eslint-disable-next-line no-sparse-arrays
+    const sparse = [null, {}, { id: 'zz' }, { id: 1, kind: 'board' }, 'x', ,];
+    const result = { materials: sparse } as unknown as ProjectResult;
+    const verification = verifyProjectPools(problem, result);
+    expect(verification.valid).toBe(false);
+    expect(verification.errors).toEqual(
+      Array.from({ length: 6 }, (_, i) => ({
+        code: 'pool-total-mismatch',
+        message: `Invalid material result at index ${i}`,
+      })),
+    );
+  });
+
+  it('rejects matching material results without a record result and array plans', () => {
+    const problem = setup(0, 1);
+    const base = optimizeProject(problem);
+    const cases: unknown[] = [
+      undefined,
+      null,
+      {},
+      { plans: 'not-an-array' },
+      { plans: null },
+    ];
+    for (const badPayload of cases) {
+      const tampered = structuredClone(base) as unknown as ProjectResult;
+      if (badPayload === undefined) {
+        delete (tampered.materials[0] as unknown as Record<string, unknown>).result;
+      } else {
+        (tampered.materials[0] as unknown as Record<string, unknown>).result = badPayload;
+      }
+      const verification = verifyProjectPools(problem, tampered);
+      expect(verification.valid).toBe(false);
+      expect(verification.errors).toEqual([
+        { code: 'pool-total-mismatch', message: 'Invalid material result payload: first' },
+      ]);
+    }
+  });
+
+  it('rejects an extra material result whose id is not in the problem', () => {
+    const problem = setup(0, 1);
+    const result = optimizeProject(problem);
     expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+    result.materials.push({
+      id: 'extra',
+      kind: 'board',
+      result: {
+        plans: [{ stockId: 'first-stock', stockCount: 1, ownedUsed: 0, cost: 5, usedLength: 10, wasteLength: 10, offcuts: [], cuts: [] }],
+        warnings: [],
+        totalCost: 5,
+        verification: { valid: true, errors: [] },
+      },
+    });
+    expect(verifyProjectPools(problem, result)).toEqual({
+      valid: false,
+      errors: [{ code: 'pool-total-mismatch', message: 'Unexpected material result: extra' }],
+    });
+  });
+
+  it('rejects a missing material result instead of counting it as zero use', () => {
+    const problem = setup(0, 1);
+    const result = optimizeProject(problem);
+    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+    result.materials = result.materials.filter(material => material.id !== 'second');
+    expect(verifyProjectPools(problem, result)).toEqual({
+      valid: false,
+      errors: [{ code: 'pool-total-mismatch', message: 'Missing material result: second' }],
+    });
+  });
+
+  it('rejects a material result with the right id but wrong kind', () => {
+    const problem = setup(0, 1);
+    const result = optimizeProject(problem);
+    const mismatched = {
+      ...result,
+      materials: result.materials.map(material =>
+        material.id === 'second' ? { ...material, kind: 'sheet' as const } : material,
+      ),
+    } as unknown as ProjectResult;
+    const verification = verifyProjectPools(problem, mismatched);
+    expect(verification.valid).toBe(false);
+    expect(verification.errors).toEqual([
+      { code: 'pool-total-mismatch', message: 'Unexpected material result: second' },
+      { code: 'pool-total-mismatch', message: 'Missing material result: second' },
+    ]);
   });
 
   it('does not treat board and sheet results with the same id as duplicates', () => {
     const problem: ProjectProblem = { materials: [] };
-    const result = { materials: [{ id: 'shared', kind: 'board' }, { id: 'shared', kind: 'sheet' }] } as unknown as ProjectResult;
-    expect(verifyProjectPools(problem, result)).toEqual({ valid: true, errors: [] });
+    const result = {
+      materials: [
+        { id: 'shared', kind: 'board', result: { plans: [] } },
+        { id: 'shared', kind: 'sheet', result: { plans: [] } },
+      ],
+    } as unknown as ProjectResult;
+    expect(verifyProjectPools(problem, result)).toEqual({
+      valid: false,
+      errors: [
+        { code: 'pool-total-mismatch', message: 'Unexpected material result: shared' },
+        { code: 'pool-total-mismatch', message: 'Unexpected material result: shared' },
+      ],
+    });
   });
 
   it('returns input errors without throwing for invalid problems', () => {
