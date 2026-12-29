@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format based on Keep a Changelog.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-29
 
 ### Breaking
 
